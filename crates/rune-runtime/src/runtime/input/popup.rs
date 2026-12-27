@@ -113,6 +113,21 @@ impl RuntimeCore {
         self.host.text_menus && self.host.popups.front().is_some_and(|r| r.text_menu)
     }
 
+    /// Whether the host is showing a text menu of its own (Android's floating toolbar, iOS's edit
+    /// menu). It takes only touches on itself: the view under it still scrolls and selects.
+    #[doc(hidden)] pub fn native_text_menu_open(&self) -> bool {
+        self.host.popups.is_open() && self.front_is_text_menu()
+    }
+
+    /// Queues a menu for a selection or field. A host shows one text menu at a time and the view
+    /// stays live under it, so a newer one replaces the one showing instead of waiting behind it.
+    #[doc(hidden)] pub fn queue_selection_popup(&mut self, request: Request) {
+        if request.text_menu && self.native_text_menu_open() {
+            self.dismiss_front_text_menu();
+        }
+        self.host.popups.push_back(request);
+    }
+
     /// Dismisses the front text menu (queued or open) without invoking a pick, used when a touch
     /// hold transitions into selection dragging or a web selection handle grab begins.
     #[doc(hidden)] pub fn dismiss_front_text_menu(&mut self) -> bool {

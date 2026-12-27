@@ -295,8 +295,9 @@ impl RuntimeCore {
         let mut end_of_frame = EndOfFrameRequests::take_from(&mut tx);
         self.latch_requests(app, &mut tx);
         // A handler asked for a menu: the hover it takes ends in this commit, not a frame later.
-        // An open in-window fallback menu takes clicks on its items, so it keeps the pointer.
-        if !self.host.popup_fallback.is_active() && !self.host.popups.is_empty() {
+        // An open in-window fallback menu takes clicks on its items, so it keeps the pointer, and a
+        // host's own text menu floats over a view that still takes touches.
+        if !self.host.popup_fallback.is_active() && !self.host.popups.is_empty() && !self.native_text_menu_open() {
             self.release_pointer_for_popup_cold(
                 app, &mut tx, &mut end_of_frame, &mut ran, &mut ran_shared, &mut ran_layout,
                 &mut why, &mut pointer_hover, &mut frame_had_input,

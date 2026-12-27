@@ -159,7 +159,7 @@ impl RuntimeCore {
             }
             None
         };
-        self.host.popups.push_back(crate::popup_menu::Request {
+        self.queue_selection_popup(crate::popup_menu::Request {
             menu,
             anchor: crate::PopupAnchor::Point(anchor.0, anchor.1),
             on_pick: Box::new(move |states, picked, tx| {

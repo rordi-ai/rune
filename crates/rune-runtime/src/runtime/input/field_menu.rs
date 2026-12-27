@@ -392,7 +392,7 @@ impl RuntimeCore {
             app.on_field_menu(request, one);
             return true;
         }
-        self.host.popups.push_back(Request {
+        self.queue_selection_popup(Request {
             menu,
             anchor: PopupAnchor::Point(at.0, at.1),
             on_pick: Box::new(|_, _, _| {}),

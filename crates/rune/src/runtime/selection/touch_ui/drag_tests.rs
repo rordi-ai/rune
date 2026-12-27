@@ -664,3 +664,76 @@ fn page_selection_places_handles_and_menu_while_a_field_is_focused() {
         assert_ne!(back.kind, TouchSelectionKind::SelectableRange, "{label}");
     }
 }
+
+/// A native text menu (Android's floating toolbar, iOS's edit menu) leaves the rest of the view to
+/// touch: with it open, a swipe pans and a long press selects elsewhere, without a tap to close it.
+#[test]
+fn touches_pan_and_select_while_a_native_text_menu_is_open() {
+    use crate::{TouchPhase, text};
+
+    struct S { edit: TextEdit }
+    fn view(s: &S, _: &mut Cx<S>) -> El {
+        let style = TextStyle::new(14.0, 400.0).lh(20.0);
+        col().size(300.0, 300.0)
+            .child(
+                col().key("chat").size(300.0, 240.0).scroll(ScrollSpec::default())
+                    .child(text("rendering order").font(style).key("first").selectable(true))
+                    .child(el().size(300.0, 100.0))
+                    .child(text("another message").font(style).key("second").selectable(true))
+                    .child(el().size(300.0, 600.0)),
+            )
+            .child(text_input(&s.edit, style).key("ed").on_edit(|s: &mut S| &mut s.edit).size(280.0, 28.0))
+    }
+    fn hold(rt: &mut Runtime<S>, (x, y): (f32, f32), at: f64) {
+        rt.touch(1, TouchPhase::Started, x, y, at);
+        for _ in 0..40 { rt.frame(1.0 / 60.0); }
+        rt.touch(1, TouchPhase::Ended, x, y, at + 0.7);
+        rt.frame(1.0 / 60.0);
+    }
+    let top = |rt: &Runtime<S>, key: &str| rt.presented(key).unwrap().0[1];
+
+    for from_field in [false, true] {
+        let label = if from_field { "field menu" } else { "message menu" };
+        let edit = TextEdit::new("draft text");
+        let mut rt = Runtime::new(S { edit }, view, (300.0, 300.0), Env::new(true, 1.0));
+        rt.core_mut().host.text_menus = true;
+        rt.frame(0.0);
+        let on_word = |rt: &Runtime<S>, key: &str| {
+            let r = rt.presented(key).unwrap().0;
+            (r[0] + 10.0, r[1] + r[3] * 0.5)
+        };
+
+        let at = on_word(&rt, if from_field { "ed" } else { "first" });
+        hold(&mut rt, at, 0.0);
+        let menu = rt.core_mut().take_text_menu().expect("menu").menu;
+        assert_eq!(menu.find("paste").is_some(), from_field, "{label}");
+        let range = rt.state.edit.range();
+        assert_eq!(range == (0, 5), from_field, "{label}: {range:?}");
+
+        // Long press first: the new word's menu replaces the open one.
+        let at = on_word(&rt, "second");
+        hold(&mut rt, at, 2.0);
+        assert_eq!(rt.selected_text().as_deref(), Some("another"), "{label}");
+        let menu = rt.core_mut().take_text_menu().expect("the new word's menu").menu;
+        assert!(menu.find("copy").is_some() && menu.find("paste").is_none(), "{label}");
+
+        // Then a swipe, a frame per sample as a phone delivers it: it pans, and the word stays selected.
+        let before = top(&rt, "second");
+        rt.touch(1, TouchPhase::Started, 150.0, 200.0, 4.0);
+        rt.frame(1.0 / 60.0);
+        for i in 1..=10u8 {
+            rt.touch(1, TouchPhase::Moved, 150.0, 200.0 - 8.0 * f32::from(i), 4.0 + f64::from(i) / 60.0);
+            rt.frame(1.0 / 60.0);
+        }
+        assert!(top(&rt, "second") < before - 40.0, "{label}: {before} -> {}", top(&rt, "second"));
+        rt.touch(1, TouchPhase::Ended, 150.0, 120.0, 4.2);
+        rt.frame(1.0 / 60.0);
+        assert_eq!(rt.selected_text().as_deref(), Some("another"), "{label}");
+        assert!(rt.core().front_is_text_menu(), "{label}: the menu follows its word");
+
+        // The open menu still answers.
+        rt.resolve_popup(Some("copy")).unwrap();
+        rt.frame(1.0 / 60.0);
+        assert!(!rt.core().front_is_text_menu(), "{label}");
+    }
+}
