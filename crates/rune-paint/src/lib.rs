@@ -129,8 +129,6 @@ unsafe impl bytemuck::Zeroable for BackdropCompositeUniform {}
 unsafe impl bytemuck::Pod for BackdropCompositeUniform {}
 
 #[cfg(test)]
-mod backdrop_math_tests;
-#[cfg(test)]
 mod dither_tests;
 #[cfg(test)]
 mod f16_tests;

@@ -67,9 +67,6 @@ pub struct HlslEmitRequest<'a> {
     pub immediates_register: Option<(u32, u32)>,
     pub special_constants_register: Option<(u32, u32)>,
     pub constants: &'a [(&'a str, f64)],
-    /// Optional paired vertex-stage `(wgsl_source, entry_point)` used when compiling a fragment
-    /// stage so its HLSL inputs mirror the vertex output signature for DXBC register linking.
-    pub paired_vertex: Option<(&'a str, &'a str)>,
 }
 
 /// Pure-data HLSL SM 5.1 source returned by [`WgslHookTable::emit_hlsl`].

@@ -100,17 +100,13 @@ impl LauncherEntryState {
     }
 
     /// Combines two launcher contributions: saturating `i64` count sum, highest-priority progress
-    /// (`None < Busy/Value < Paused < Error`), and logical OR urgency.
+    /// (`None < Busy < Paused < Error`), and logical OR urgency.
     #[doc(hidden)] pub fn merge(self, other: Self) -> Self {
         let count = self.count.max(0).saturating_add(other.count.max(0));
-        let progress = match (self.progress.normalized(), other.progress.normalized()) {
-            (TaskbarProgress::Value(a), TaskbarProgress::Value(b)) => {
-                TaskbarProgress::Value(a.max(b))
-            }
-            (TaskbarProgress::Busy, v @ TaskbarProgress::Value(_))
-            | (v @ TaskbarProgress::Value(_), TaskbarProgress::Busy) => v,
-            (a, b) if progress_rank(b) > progress_rank(a) => b,
-            (a, _) => a,
+        let progress = if progress_rank(other.progress) > progress_rank(self.progress) {
+            other.progress
+        } else {
+            self.progress
         };
         Self {
             count,
@@ -124,14 +120,12 @@ impl LauncherEntryState {
     /// Unity `LauncherEntry` has no separate indeterminate progress flag:
     /// - `None` -> `(0.0, false)`
     /// - `Busy` -> `(0.0, true)`
-    /// - `Value(v)` -> `(v.clamp(0.0, 1.0), true)` (`NaN` as `0.0`)
     /// - `Paused` -> `(1.0, true)` (matches Windows' full paused bar)
     /// - `Error` -> `(1.0, true)` with `urgent = true` (matches Windows' full error bar)
     #[doc(hidden)] pub fn progress_fields(self) -> (f64, bool) {
-        match self.progress.normalized() {
+        match self.progress {
             TaskbarProgress::None => (0.0, false),
             TaskbarProgress::Busy => (0.0, true),
-            TaskbarProgress::Value(v) => (f64::from(v), true),
             TaskbarProgress::Paused | TaskbarProgress::Error => (1.0, true),
         }
     }
@@ -156,7 +150,7 @@ impl LauncherEntryState {
 #[doc(hidden)] pub fn progress_rank(progress: TaskbarProgress) -> u8 {
     match progress {
         TaskbarProgress::None => 0,
-        TaskbarProgress::Busy | TaskbarProgress::Value(_) => 1,
+        TaskbarProgress::Busy => 1,
         TaskbarProgress::Paused => 2,
         TaskbarProgress::Error => 3,
     }

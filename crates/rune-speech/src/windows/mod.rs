@@ -7,7 +7,6 @@ mod com;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::ffi::c_void;
 use std::ptr;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::thread::{self, JoinHandle};
 
@@ -86,7 +85,6 @@ struct StaHandle {
 pub(crate) struct WindowsBackend {
     sink: SpeechSink,
     voices: Arc<Mutex<Arc<[SpeechVoice]>>>,
-    voices_loaded: AtomicBool,
     worker: Mutex<Option<StaHandle>>,
 }
 
@@ -96,7 +94,6 @@ impl WindowsBackend {
         Arc::new(Self {
             sink,
             voices: Arc::new(Mutex::new(Arc::from([]))),
-            voices_loaded: AtomicBool::new(false),
             worker: Mutex::new(None),
         })
     }
@@ -125,7 +122,6 @@ impl WindowsBackend {
         };
         let available = init_rx.recv().unwrap_or(false);
         *guard = Some(StaHandle { available, wake, cmds, thread: Some(thread) });
-        self.voices_loaded.store(true, Ordering::Release);
         available
     }
 
@@ -150,12 +146,7 @@ impl SpeechBackend for WindowsBackend {
 
     fn voices(&self) -> Arc<[SpeechVoice]> {
         let _started = self.ensure_started();
-        self.voices_loaded.store(true, Ordering::Release);
         self.voices.lock().unwrap_or_else(|e| e.into_inner()).clone()
-    }
-
-    fn voices_loaded(&self) -> bool {
-        self.voices_loaded.load(Ordering::Acquire)
     }
 
     fn refresh_voices(&self) {

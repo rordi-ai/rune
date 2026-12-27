@@ -179,7 +179,6 @@ impl Measurement<'_> {
             kind: CommitKind::Relayout,
             layout,
             owns_layout: true,
-            rehydrated_layout: false,
             delta: std::mem::take(&mut self.delta),
             undo: std::mem::take(&mut self.undo),
             commit_phase: measurement::LayoutCommitPhase::None,

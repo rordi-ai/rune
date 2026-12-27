@@ -29,7 +29,6 @@ use rune_core::zeroize::Zeroizing;
 
 mod backend;
 mod process;
-mod read_options;
 mod request;
 
 #[cfg(any(target_os = "android", test))]
@@ -91,7 +90,6 @@ pub use memory::{MemoryClipboard, memory};
 #[cfg(test)]
 use memory::Board;
 pub use offer::{ClipboardOffer, MAX_FORMAT_BYTES, is_valid_mime};
-pub use read_options::{ClipboardReadCancel, ClipboardReadError, ClipboardReadOptions};
 #[doc(hidden)]
 pub use offer::is_plain_text_mime;
 #[cfg(all(unix, not(any(target_os = "macos", target_os = "ios", target_os = "android"))))]
@@ -99,15 +97,14 @@ pub use offer::is_plain_text_mime;
 pub use offer::{MIME_PASSWORD_HINT, match_mime, normalize_offered_types};
 #[cfg(not(target_arch = "wasm32"))]
 pub use native::{
-    clipboard_available_formats, clipboard_read_find, clipboard_read_format,
-    clipboard_read_primary, clipboard_read_primary_format, clipboard_write_find,
-    clipboard_write_formats, keep_alive, set_keep_alive,
+    clipboard_available_formats, clipboard_read_format, clipboard_read_primary,
+    clipboard_read_primary_format, clipboard_write_formats, keep_alive, set_keep_alive,
 };
 #[cfg(target_os = "ios")]
 #[doc(hidden)]
 pub use native::{IosSyncPaste, try_read_ios_paste_sync};
 pub use secret::{SecretCopy, SecretState};
-pub use watch::{ClipboardChange, ClipboardOwner, ClipboardSubscription, on_changed, on_changed_detail};
+pub use watch::{ClipboardSubscription, on_changed};
 pub use web_file::{MAX_WEB_FILES, WebFile};
 pub use write::ClipboardWrite;
 use offer::LostNotice;
@@ -179,7 +176,6 @@ struct Core {
     alarm: Option<Alarm>,
     own_pills: Option<OwnPills>,
     last_own_revision: Option<u64>,
-    last_offer_owned: bool,
     active_lost: Option<(Option<u64>, LostNotice)>,
     #[cfg(not(target_arch = "wasm32"))]
     mutation_gen: u64,
@@ -226,7 +222,6 @@ impl Core {
                         self.apply(cb, HoldEvent::Lost);
                         let rev = cb.revision();
                         self.last_own_revision = rev;
-                        self.last_offer_owned = true;
                         self.own_pills = None;
                         if let Some(n) = notice { self.active_lost = Some((rev, n)); }
                         reply.send(Ok(())).ok();
@@ -243,13 +238,6 @@ impl Core {
                     self.mutation_gen = self.mutation_gen.wrapping_add(1);
                 }
                 self.clear(cb, which.as_ref());
-            }
-            Request::ClearOffer => {
-                #[cfg(not(target_arch = "wasm32"))]
-                {
-                    self.mutation_gen = self.mutation_gen.wrapping_add(1);
-                }
-                self.clear_offer(cb);
             }
             #[cfg(not(target_arch = "wasm32"))]
             Request::Read { purpose, reply, wake } => {
@@ -274,10 +262,6 @@ impl Core {
                 if reply.send(Reply::FormatData { id, data: cb.read_format(&mime) }).is_ok() { wake(); }
             }
             #[cfg(not(target_arch = "wasm32"))]
-            Request::ReadFormatWith { id, mime, options, reply, wake } => {
-                if reply.send(Reply::FormatResult { id, result: cb.read_format_with(&mime, &options) }).is_ok() { wake(); }
-            }
-            #[cfg(not(target_arch = "wasm32"))]
             Request::ReadFormatDirect { mime, reply } => { reply.send(cb.read_format(&mime)).ok(); }
             #[cfg(any(target_os = "linux", test))]
             Request::ReadPrimary { id, reply, wake } => {
@@ -290,19 +274,7 @@ impl Core {
                 if reply.send(Reply::FormatData { id, data: cb.read_primary_format(&mime) }).is_ok() { wake(); }
             }
             #[cfg(any(target_os = "linux", test))]
-            Request::ReadPrimaryFormatWith { id, mime, options, reply, wake } => {
-                if reply.send(Reply::FormatResult { id, result: cb.read_primary_format_with(&mime, &options) }).is_ok() { wake(); }
-            }
-            #[cfg(any(target_os = "linux", test))]
             Request::ReadPrimaryFormatDirect { mime, reply } => { reply.send(cb.read_primary_format(&mime)).ok(); }
-            #[cfg(any(target_os = "macos", test))]
-            Request::ReadFind { id, reply, wake } => {
-                if reply.send(Reply::PrimaryText { id, text: cb.find_text() }).is_ok() { wake(); }
-            }
-            #[cfg(any(target_os = "macos", test))]
-            Request::ReadFindDirect { reply } => { reply.send(cb.find_text()).ok(); }
-            #[cfg(any(target_os = "macos", test))]
-            Request::WriteFind { text } => cb.write_find_text(&text),
             #[cfg(not(target_arch = "wasm32"))]
             Request::Shutdown => self.fire_active_lost(),
             #[cfg(not(target_arch = "wasm32"))]
@@ -312,7 +284,6 @@ impl Core {
                 self.mutation_gen = self.mutation_gen.wrapping_add(1);
                 self.fire_active_lost();
                 self.apply(cb, HoldEvent::Lost);
-                self.last_offer_owned = false;
                 self.own_pills = None;
             }
         }
@@ -414,7 +385,6 @@ impl Core {
         self.apply(cb, HoldEvent::Lost);
         let rev = cb.revision();
         self.last_own_revision = rev;
-        self.last_offer_owned = copy.clear_after.is_none() && copy.offer.is_some();
         if let Some(n) = managed_lost { self.active_lost = Some((rev, n)); }
         self.own_pills = copy
             .clear_after
@@ -459,7 +429,6 @@ impl Core {
                 HoldEffect::Wipe => {
                     let ok = cb.clear().is_ok();
                     if ok { self.last_own_revision = cb.revision(); }
-                    self.last_offer_owned = false;
                     self.own_pills = None;
                     answer = Some(HoldEvent::Swept { ok });
                 }
@@ -482,30 +451,6 @@ impl Core {
         if which.is_some_and(|s| s.failed()) { return self.recover(cb); }
         let ours = self.unchanged(cb);
         self.apply(cb, HoldEvent::Clear { ours });
-    }
-
-    /// Withdraws the last non-secret [`ClipboardOffer`] written by this process only while the
-    /// clipboard still holds it, leaving secrets and any peer's newer selection untouched.
-    fn clear_offer<B: Backend>(&mut self, cb: &mut B) {
-        if !self.last_offer_owned { return; }
-        self.last_offer_owned = false;
-        if cb.handles_own_lost_notice() {
-            if cb.clear_if_owned().unwrap_or(false) {
-                self.last_own_revision = cb.revision();
-                self.own_pills = None;
-            }
-            return;
-        }
-        let Some(rev) = self.last_own_revision else { return; };
-        if cb.revision() != Some(rev) {
-            self.fire_active_lost();
-            return;
-        }
-        if cb.clear().is_ok() {
-            self.last_own_revision = cb.revision();
-            self.own_pills = None;
-            self.fire_active_lost();
-        }
     }
 
     /// Clears what a failed replay left held. Anything short of a confirmed wipe keeps the hold,

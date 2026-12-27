@@ -509,8 +509,7 @@ fn for_each_visual_line_with_plan(
         }
         let rule_lb = ru.peek() == Some(&i);
         let soft_wrap = match prev {
-            Some(p) if !crate::engine::break_table::unicode_line_breaks() => chromium_break_override(pp, p, ch).unwrap_or(rule_lb),
-            Some(_) => rule_lb,
+            Some(p) => chromium_break_override(pp, p, ch).unwrap_or(rule_lb),
             None => false,
         };
         items.push(CharItem {

@@ -26,9 +26,7 @@ use rune_wayland::{Connection, Dispatch, Proxy, QueueHandle};
 use rune_wayland::ext::background_effect::v1::client::ext_background_effect_manager_v1::ExtBackgroundEffectManagerV1;
 use rune_wayland::ext::background_effect::v1::client::ext_background_effect_surface_v1::ExtBackgroundEffectSurfaceV1;
 use rune_wayland::ext::session_lock::v1::client::ext_session_lock_manager_v1::ExtSessionLockManagerV1;
-#[cfg(feature = "kde-blur")]
 use rune_wayland::plasma::blur::client::org_kde_kwin_blur::OrgKdeKwinBlur;
-#[cfg(feature = "kde-blur")]
 use rune_wayland::plasma::blur::client::org_kde_kwin_blur_manager::OrgKdeKwinBlurManager;
 use rune_wayland::wlr::layer_shell::v1::client::zwlr_layer_shell_v1::ZwlrLayerShellV1;
 use winit::raw_window_handle::WaylandDisplayHandle;
@@ -297,13 +295,8 @@ impl SharedGlobals {
 
     fn mark_blur_dead(&self, state: &mut GlobalsState) {
         self.fatal.store(true, Ordering::Release);
-        #[cfg(feature = "kde-blur")]
-        let had_kde = state.kde_blur.is_some();
-        #[cfg(not(feature = "kde-blur"))]
-        let had_kde = false;
-        if state.ext_blur_capable || had_kde {
+        if state.ext_blur_capable || state.kde_blur.is_some() {
             state.ext_blur_capable = false;
-            #[cfg(feature = "kde-blur")]
             if let Some((_, kde)) = state.kde_blur.take() {
                 self.conn.backend().destroy_object(&kde.id()).ok();
             }
@@ -315,11 +308,7 @@ impl SharedGlobals {
         if self.is_dead() {
             return CompositorProtocol::None;
         }
-        #[cfg(feature = "kde-blur")]
-        let has_kde = state.kde_blur.is_some();
-        #[cfg(not(feature = "kde-blur"))]
-        let has_kde = false;
-        choose_protocol(state.ext_blur.is_some(), state.ext_blur_capable, has_kde)
+        choose_protocol(state.ext_blur.is_some(), state.ext_blur_capable, state.kde_blur.is_some())
     }
 
     /// Moves any events waiting in the shared libwayland C queue into their target Rust
@@ -507,13 +496,10 @@ impl SharedGlobals {
                 .iter()
                 .find(|g| g.interface == "ext_background_effect_manager_v1" && g.version >= 1)
                 .map(|g| g.name);
-            #[cfg(feature = "kde-blur")]
             let kde = list
                 .iter()
                 .find(|g| g.interface == "org_kde_kwin_blur_manager" && g.version >= 1)
                 .map(|g| g.name);
-            #[cfg(not(feature = "kde-blur"))]
-            let kde: Option<u32> = None;
             (ext, kde)
         });
         let qh = inner.queue.handle();
@@ -538,18 +524,13 @@ impl SharedGlobals {
             } else {
                 inner.queue.flush().ok();
             }
-        } else {
-            #[cfg(feature = "kde-blur")]
-            if let Some(name) = kde_global {
-                // Fall back to legacy KWin blur only when `ext_background_effect_manager_v1` is absent.
-                let manager = globals
-                    .registry()
-                    .bind::<OrgKdeKwinBlurManager, _, _>(name, 1, &qh, ());
-                inner.state.kde_blur = Some((name, manager));
-                inner.queue.flush().ok();
-            }
-            #[cfg(not(feature = "kde-blur"))]
-            let _ = kde_global;
+        } else if let Some(name) = kde_global {
+            // Fall back to legacy KWin blur only when `ext_background_effect_manager_v1` is absent.
+            let manager = globals
+                .registry()
+                .bind::<OrgKdeKwinBlurManager, _, _>(name, 1, &qh, ());
+            inner.state.kde_blur = Some((name, manager));
+            inner.queue.flush().ok();
         }
         inner.state.blur_capability_gen
     }
@@ -600,7 +581,6 @@ impl SharedGlobals {
         Some(manager.get_background_effect(surface, &inner.queue.handle(), ()))
     }
 
-    #[cfg(feature = "kde-blur")]
     #[doc(hidden)] pub fn kde_create_blur(&self, surface: &WlSurface) -> Option<OrgKdeKwinBlur> {
         if self.is_dead() {
             return None;
@@ -610,7 +590,6 @@ impl SharedGlobals {
         Some(manager.create(surface, &inner.queue.handle(), ()))
     }
 
-    #[cfg(feature = "kde-blur")]
     #[doc(hidden)] pub fn kde_unset_blur(&self, surface: &WlSurface) {
         let inner = self.inner.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         if let Some((_, manager)) = inner.state.kde_blur.as_ref() {
@@ -639,7 +618,6 @@ fn is_connection_dead(fatal: &AtomicBool, conn: &Connection) -> bool {
 
 fn forget_dead_proxies(conn: &Connection, inner: &mut GlobalsInner) {
     std::mem::forget(inner.state.ext_blur.take());
-    #[cfg(feature = "kde-blur")]
     std::mem::forget(inner.state.kde_blur.take());
     std::mem::forget(inner.state.kde_appmenu.take());
     std::mem::forget(inner.state.text_input_manager.take());
@@ -694,7 +672,6 @@ impl Drop for SharedGlobals {
         if let Some((_, ext)) = inner.state.ext_blur.take() {
             ext.destroy();
         }
-        #[cfg(feature = "kde-blur")]
         if let Some((_, kde)) = inner.state.kde_blur.take() {
             backend.destroy_object(&kde.id()).ok();
         }

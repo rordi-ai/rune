@@ -7,7 +7,6 @@ pub mod bindings;
 pub mod blur_atlas;
 pub mod cutout;
 pub mod descriptor;
-pub mod difference;
 pub mod drop_shadow;
 pub mod encode;
 pub mod filter;
@@ -59,7 +58,6 @@ pub struct Layers {
     pub blend_pipelines: Vec<(rune_gpu::TextureFormat, BlendMode, rune_gpu::RenderPipeline)>,
     pub affine: Option<affine::AffinePipelines>,
     pub filtered_affine: Option<filter::FilteredAffinePipelines>,
-    pub difference: Option<difference::DifferencePipelines>,
     pub mip_sampler: Option<rune_gpu::Sampler>,
     pub mipmap_gen: Option<std::sync::Mutex<rune_gpu::MipmapGenerator>>,
     pub mask: Option<mask::MaskPipelines>,
@@ -205,7 +203,6 @@ impl Layers {
     pub(crate) fn drop_effect_shader_modules_impl(&mut self) {
         if let Some(a) = &mut self.affine { a.drop_shader_module(); }
         if let Some(f) = &mut self.filtered_affine { f.drop_shader_module(); }
-        if let Some(d) = &mut self.difference { d.drop_shader_module(); }
         if let Some(m) = &mut self.mask { m.drop_shader_module(); }
         if let Some(c) = &mut self.cutout { c.drop_shader_module(); }
         if let Some(mb) = &mut self.motion_blur { mb.drop_shader_module(); }
@@ -366,7 +363,6 @@ impl Layers {
         self.blend_pipelines.clear();
         self.affine = None;
         self.filtered_affine = None;
-        self.difference = None;
     }
 
     #[cfg(feature = "media")]
@@ -497,7 +493,6 @@ impl Default for Layers {
             blend_pipelines: Vec::new(),
             affine: None,
             filtered_affine: None,
-            difference: None,
             mip_sampler: None,
             mipmap_gen: None,
             mask: None,

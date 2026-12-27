@@ -699,11 +699,7 @@ impl Shared {
                 return true;
             };
             let Some(end) = deadline else {
-                #[allow(unsafe_code)]
-                // SAFETY: Every command buffer in `st.retire` was already committed by `commit_pending`.
-                unsafe {
-                    cb.wait_until_completed();
-                }
+                cb.wait_until_completed();
                 continue;
             };
             // `MTLCommandBuffer` has no timed wait and rejects `addCompletedHandler:` after

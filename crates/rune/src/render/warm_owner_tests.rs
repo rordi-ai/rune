@@ -67,11 +67,7 @@ fn test_warmed(owner: Option<Arc<GpuLossLatch>>) -> Option<(Warmed, rune_gpu::De
 }
 
 fn wait_until(pred: impl Fn() -> bool) {
-    // Windows DX12 WARP compiles Windfoil `uber` from WGSL via FXC at runtime (~3 s, longer under
-    // parallel CI load), so wait against a generous wall-clock deadline while returning immediately
-    // once `pred` holds.
-    let deadline = crate::time::now() + Duration::from_secs(30);
-    while crate::time::now() < deadline {
+    for _ in 0..500 {
         if pred() {
             return;
         }

@@ -244,7 +244,9 @@ impl PlatformNode {
                     text.slice(s.anchor.character_index, s.focus.character_index),
                 ));
             }
-            if let Some(range) = node.text_selection() {
+            if node.supports_text_ranges()
+                && let Some(range) = node.text_selection()
+            {
                 let text = range.text();
                 return Some(NSString::from_str(&text));
             }
@@ -264,7 +266,9 @@ impl PlatformNode {
                     state.content_key,
                 );
             }
-            if let Some(range) = node.text_selection() {
+            if node.supports_text_ranges()
+                && let Some(range) = node.text_selection()
+            {
                 return to_ns_range(&range);
             }
             NSRange::new(0, 0)

@@ -10,10 +10,6 @@ const CONST_GENERIC_SCALARS: &[&str] = &[
     "bool", "char",
 ];
 
-/// Maximum AST height and nesting depth accepted by `guard::expr`. Expressions past this cap
-/// fall back conservatively to non-scrubbed contracts instead of risking stack overflow.
-pub(crate) const MAX_PARSE_DEPTH: u32 = 128;
-
 fn has_top_level_punct(tokens: &[Token], ch: char) -> bool {
     tokens.iter().enumerate().any(|(i, _)| is_single_punct(tokens, i, ch))
 }
@@ -94,13 +90,6 @@ fn split_ref_type(ty: &[Token]) -> Option<(Option<&str>, bool, &[Token])> {
 
 /// Primitive, `&str`, fixed arrays, slices, or tuples built strictly from them.
 pub(crate) fn is_value_type(ty: &[Token]) -> bool {
-    is_value_type_depth(ty, 0)
-}
-
-fn is_value_type_depth(ty: &[Token], depth: u32) -> bool {
-    if depth >= MAX_PARSE_DEPTH {
-        return false;
-    }
     let ty = unwrap_paren(ty);
     if is_primitive_type(ty) {
         return true;
@@ -115,8 +104,8 @@ fn is_value_type_depth(ty: &[Token], depth: u32) -> bool {
         }
         if let [Token::Group(Delim::Bracket, inner)] = elem {
             return match inner.iter().position(|t| t.is_punct(';')) {
-                Some(semi) => is_value_type_depth(&inner[..semi], depth + 1),
-                None => is_value_type_depth(inner, depth + 1),
+                Some(semi) => is_value_type(&inner[..semi]),
+                None => is_value_type(inner),
             };
         }
         return false;
@@ -125,80 +114,60 @@ fn is_value_type_depth(ty: &[Token], depth: u32) -> bool {
         return inner
             .iter()
             .position(|t| t.is_punct(';'))
-            .is_some_and(|semi| is_value_type_depth(&inner[..semi], depth + 1));
+            .is_some_and(|semi| is_value_type(&inner[..semi]));
     }
     if let [Token::Group(Delim::Paren, inner)] = ty {
         return split_top_level_commas(inner)
             .into_iter()
-            .all(|part| is_value_type_depth(part, depth + 1));
+            .all(is_value_type);
     }
     false
 }
 
 pub(crate) fn is_forbidden_const_type(ty: &[Token]) -> bool {
-    is_forbidden_const_type_depth(ty, 0)
-}
-
-fn is_forbidden_const_type_depth(mut ty: &[Token], mut depth: u32) -> bool {
-    let mut check_plus = true;
-    loop {
-        if depth >= MAX_PARSE_DEPTH {
-            return true;
-        }
-        let unwrapped = unwrap_paren(ty);
-        if !std::ptr::eq(unwrapped.as_ptr(), ty.as_ptr()) {
-            check_plus = true;
-            ty = unwrapped;
-        }
-        let Some(first) = ty.first() else {
-            return true;
-        };
-        if matches!(
-            first,
-            Token::Ident(kw) if matches!(kw.as_str(), "fn" | "unsafe" | "extern" | "dyn" | "impl")
-        ) {
-            return true;
-        }
-        if first.is_ident("for") && ty.get(1).is_some_and(|t| t.is_punct('<')) {
-            return true;
-        }
-        if first.is_punct('*') {
-            return true;
-        }
-        if ty.len() == 1 && (first.is_ident("_") || first.is_punct('!')) {
-            return true;
-        }
-        if ty.len() >= 2
-            && matches!(ty.last(), Some(Token::Group(_, _)))
-            && is_standalone_punct(ty, ty.len() - 2, '!')
-        {
-            return true;
-        }
-        if check_plus && has_top_level_punct(ty, '+') {
-            return true;
-        }
-        if let Some((_, is_mut, elem)) = split_ref_type(ty) {
-            if is_mut {
-                return true;
-            }
-            ty = elem;
-            check_plus = false;
-            depth += 1;
-            continue;
-        }
-        if let [Token::Group(Delim::Bracket, inner)] = ty {
-            return match inner.iter().position(|t| t.is_punct(';')) {
-                Some(semi) => is_forbidden_const_type_depth(&inner[..semi], depth + 1),
-                None => is_forbidden_const_type_depth(inner, depth + 1),
-            };
-        }
-        if let [Token::Group(Delim::Paren, inner)] = ty {
-            return split_top_level_commas(inner)
-                .into_iter()
-                .any(|part| is_forbidden_const_type_depth(part, depth + 1));
-        }
-        return false;
+    let ty = unwrap_paren(ty);
+    let Some(first) = ty.first() else {
+        return true;
+    };
+    if matches!(
+        first,
+        Token::Ident(kw) if matches!(kw.as_str(), "fn" | "unsafe" | "extern" | "dyn" | "impl")
+    ) {
+        return true;
     }
+    if first.is_ident("for") && ty.get(1).is_some_and(|t| t.is_punct('<')) {
+        return true;
+    }
+    if first.is_punct('*') {
+        return true;
+    }
+    if ty.len() == 1 && (first.is_ident("_") || first.is_punct('!')) {
+        return true;
+    }
+    if ty.len() >= 2
+        && matches!(ty.last(), Some(Token::Group(_, _)))
+        && is_standalone_punct(ty, ty.len() - 2, '!')
+    {
+        return true;
+    }
+    if has_top_level_punct(ty, '+') {
+        return true;
+    }
+    if let Some((_, is_mut, elem)) = split_ref_type(ty) {
+        return is_mut || is_forbidden_const_type(elem);
+    }
+    if let [Token::Group(Delim::Bracket, inner)] = ty {
+        return match inner.iter().position(|t| t.is_punct(';')) {
+            Some(semi) => is_forbidden_const_type(&inner[..semi]),
+            None => is_forbidden_const_type(inner),
+        };
+    }
+    if let [Token::Group(Delim::Paren, inner)] = ty {
+        return split_top_level_commas(inner)
+            .into_iter()
+            .any(is_forbidden_const_type);
+    }
+    false
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -395,49 +364,22 @@ pub(crate) fn scrub_constructor_expr(tokens: &[Token]) -> Option<Vec<Token>> {
 }
 
 fn parse_full(tokens: &[Token], allow_constructors: bool) -> Option<ConstExpr<'_>> {
-    parse_full_depth(tokens, allow_constructors, 0).map(|(expr, _)| expr)
-}
-
-fn parse_full_depth(
-    tokens: &[Token],
-    allow_constructors: bool,
-    depth: u32,
-) -> Option<(ConstExpr<'_>, u32)> {
-    if depth >= MAX_PARSE_DEPTH {
-        return None;
-    }
     let mut p = ExprParser {
         tokens,
         pos: 0,
         allow_constructors,
-        depth,
     };
-    let (expr, height) = p.parse_bp(1)?;
-    (p.pos == tokens.len()).then_some((expr, height))
+    let expr = p.parse_bp(1)?;
+    (p.pos == tokens.len()).then_some(expr)
 }
 
 struct ExprParser<'a> {
     tokens: &'a [Token],
     pos: usize,
     allow_constructors: bool,
-    depth: u32,
 }
 
 impl<'a> ExprParser<'a> {
-    fn check_height(&self, height: u32) -> Option<()> {
-        (self.depth.saturating_add(height) <= MAX_PARSE_DEPTH).then_some(())
-    }
-
-    fn wrap_height(&self, expr: ConstExpr<'a>, child_h: u32) -> Option<(ConstExpr<'a>, u32)> {
-        let height = child_h.saturating_add(1);
-        self.check_height(height)?;
-        Some((expr, height))
-    }
-
-    fn child_depth(&self) -> u32 {
-        self.depth.saturating_add(1)
-    }
-
     fn peek(&self) -> Option<&'a Token> {
         self.tokens.get(self.pos)
     }
@@ -485,8 +427,8 @@ impl<'a> ExprParser<'a> {
         None
     }
 
-    fn parse_bp(&mut self, min_bp: u8) -> Option<(ConstExpr<'a>, u32)> {
-        let (mut lhs, mut lhs_h) = self.parse_unary()?;
+    fn parse_bp(&mut self, min_bp: u8) -> Option<ConstExpr<'a>> {
+        let mut lhs = self.parse_unary()?;
         loop {
             if min_bp <= 10 && self.peek().is_some_and(|t| t.is_ident("as")) {
                 self.pos += 1;
@@ -503,8 +445,6 @@ impl<'a> ExprParser<'a> {
                 if !is_primitive_type(ty) {
                     return None;
                 }
-                lhs_h = lhs_h.saturating_add(1);
-                self.check_height(lhs_h)?;
                 lhs = ConstExpr::Cast(Box::new(lhs), ty);
                 continue;
             }
@@ -514,59 +454,41 @@ impl<'a> ExprParser<'a> {
             if prec < min_bp {
                 break;
             }
-            self.check_height(lhs_h.saturating_add(1))?;
             let op = &self.tokens[self.pos..self.pos + len];
             self.pos += len;
-            let saved_depth = self.depth;
-            self.depth = saved_depth.saturating_add(1);
-            let rhs_res = self.parse_bp(prec + 1);
-            self.depth = saved_depth;
-            let (rhs, rhs_h) = rhs_res?;
-            lhs_h = lhs_h.max(rhs_h).saturating_add(1);
-            self.check_height(lhs_h)?;
+            let rhs = self.parse_bp(prec + 1)?;
             lhs = ConstExpr::Binary(op, Box::new(lhs), Box::new(rhs));
         }
-        Some((lhs, lhs_h))
+        Some(lhs)
     }
 
-    fn parse_unary(&mut self) -> Option<(ConstExpr<'a>, u32)> {
-        let mut ops = Vec::new();
-        while let Some(Token::Punct(ch, joint)) = self.peek() {
-            let op = match (*ch, *joint) {
-                ('-', false) => UnaryOp::Neg,
-                ('!', false) => UnaryOp::Not,
+    fn parse_unary(&mut self) -> Option<ConstExpr<'a>> {
+        if let Some(Token::Punct(ch, joint)) = self.peek() {
+            match (*ch, *joint) {
+                ('-', false) => {
+                    self.pos += 1;
+                    return Some(ConstExpr::Unary(UnaryOp::Neg, Box::new(self.parse_unary()?)));
+                }
+                ('!', false) => {
+                    self.pos += 1;
+                    return Some(ConstExpr::Unary(UnaryOp::Not, Box::new(self.parse_unary()?)));
+                }
                 ('&', false | true) if !is_punct_pair(self.tokens, self.pos, '&', '=') => {
-                    let next = self.tokens.get(self.pos + 1);
-                    if next.is_some_and(|t| t.is_ident("mut") || t.is_ident("raw")) {
+                    self.pos += 1;
+                    if self.peek().is_some_and(|t| t.is_ident("mut") || t.is_ident("raw")) {
                         return None;
                     }
-                    UnaryOp::Ref
+                    return Some(ConstExpr::Unary(UnaryOp::Ref, Box::new(self.parse_unary()?)));
                 }
-                _ => break,
-            };
-            if self.depth.saturating_add(ops.len() as u32) >= MAX_PARSE_DEPTH {
-                return None;
+                _ => {}
             }
-            self.pos += 1;
-            ops.push(op);
         }
-        let saved_depth = self.depth;
-        self.depth = saved_depth.saturating_add(ops.len() as u32);
-        let res = self.parse_postfix();
-        self.depth = saved_depth;
-        let (mut expr, mut height) = res?;
-        for op in ops.into_iter().rev() {
-            height = height.saturating_add(1);
-            self.check_height(height)?;
-            expr = ConstExpr::Unary(op, Box::new(expr));
-        }
-        Some((expr, height))
+        self.parse_postfix()
     }
 
-    fn parse_postfix(&mut self) -> Option<(ConstExpr<'a>, u32)> {
-        let (mut expr, mut height) = self.parse_primary()?;
+    fn parse_postfix(&mut self) -> Option<ConstExpr<'a>> {
+        let mut expr = self.parse_primary()?;
         while self.allow_constructors && is_standalone_punct(self.tokens, self.pos, '.') {
-            self.check_height(height.saturating_add(1))?;
             self.pos += 1;
             let Token::Ident(name) = self.peek()? else {
                 return None;
@@ -583,9 +505,7 @@ impl<'a> ExprParser<'a> {
                 return None;
             };
             self.pos += 1;
-            let (args, args_h) = parse_expr_list_depth(arg_toks, true, self.child_depth())?;
-            height = height.max(args_h).saturating_add(1);
-            self.check_height(height)?;
+            let args = parse_expr_list(arg_toks, true)?;
             expr = ConstExpr::MethodCall {
                 receiver: Box::new(expr),
                 name: name.as_str(),
@@ -593,41 +513,36 @@ impl<'a> ExprParser<'a> {
                 args,
             };
         }
-        Some((expr, height))
+        Some(expr)
     }
 
-    fn parse_primary(&mut self) -> Option<(ConstExpr<'a>, u32)> {
+    fn parse_primary(&mut self) -> Option<ConstExpr<'a>> {
         let allow = self.allow_constructors;
         match self.peek()? {
             Token::Lit { kind, .. } => {
                 self.pos += 1;
-                self.wrap_height(ConstExpr::Lit(kind.clone()), 0)
+                Some(ConstExpr::Lit(kind.clone()))
             }
             Token::Group(Delim::Paren, inner) => {
                 self.pos += 1;
                 if inner.is_empty() {
-                    return self.wrap_height(ConstExpr::Tuple(Vec::new()), 0);
+                    return Some(ConstExpr::Tuple(Vec::new()));
                 }
                 if has_top_level_punct(inner, ',') {
-                    let (elems, max_h) = parse_expr_list_depth(inner, allow, self.child_depth())?;
-                    self.wrap_height(ConstExpr::Tuple(elems), max_h)
+                    Some(ConstExpr::Tuple(parse_expr_list(inner, allow)?))
                 } else {
-                    let (inner_expr, inner_h) =
-                        parse_full_depth(inner, allow, self.child_depth())?;
-                    self.wrap_height(ConstExpr::Paren(Box::new(inner_expr)), inner_h)
+                    Some(ConstExpr::Paren(Box::new(parse_full(inner, allow)?)))
                 }
             }
             Token::Group(Delim::Bracket, inner) => {
                 self.pos += 1;
                 if let Some(semi) = inner.iter().position(|t| t.is_punct(';')) {
-                    let child_depth = self.child_depth();
-                    let (elem, elem_h) = parse_full_depth(&inner[..semi], allow, child_depth)?;
+                    let elem = parse_full(&inner[..semi], allow)?;
                     let len_toks = &inner[semi + 1..];
-                    parse_full_depth(len_toks, false, child_depth)?;
-                    self.wrap_height(ConstExpr::Repeat(Box::new(elem), len_toks), elem_h)
+                    parse_full(len_toks, false)?;
+                    Some(ConstExpr::Repeat(Box::new(elem), len_toks))
                 } else {
-                    let (elems, max_h) = parse_expr_list_depth(inner, allow, self.child_depth())?;
-                    self.wrap_height(ConstExpr::Array(elems), max_h)
+                    Some(ConstExpr::Array(parse_expr_list(inner, allow)?))
                 }
             }
             Token::Ident(name) if name == "concat" => {
@@ -641,7 +556,7 @@ impl<'a> ExprParser<'a> {
                         return None;
                     }
                     self.pos += 3;
-                    return self.wrap_height(ConstExpr::Concat, 0);
+                    return Some(ConstExpr::Concat);
                 }
                 self.parse_path_or_ctor()
             }
@@ -653,7 +568,7 @@ impl<'a> ExprParser<'a> {
         }
     }
 
-    fn parse_path_or_ctor(&mut self) -> Option<(ConstExpr<'a>, u32)> {
+    fn parse_path_or_ctor(&mut self) -> Option<ConstExpr<'a>> {
         let start = self.pos;
         if is_exact_punct_pair(self.tokens, self.pos, ':', ':') {
             self.pos += 2;
@@ -688,48 +603,34 @@ impl<'a> ExprParser<'a> {
         if self.allow_constructors {
             if let Some(Token::Group(Delim::Paren, arg_toks)) = self.peek() {
                 self.pos += 1;
-                let (args, max_h) = parse_expr_list_depth(arg_toks, true, self.child_depth())?;
-                return self.wrap_height(ConstExpr::Call(path, args), max_h);
+                return Some(ConstExpr::Call(path, parse_expr_list(arg_toks, true)?));
             }
             if let Some(Token::Group(Delim::Brace, body)) = self.peek() {
                 self.pos += 1;
-                let (expr, max_h) = parse_struct_fields_depth(path, body, self.child_depth())?;
-                return self.wrap_height(expr, max_h);
+                return parse_struct_fields(path, body);
             }
         }
         if had_args {
             return None;
         }
-        self.wrap_height(ConstExpr::Path(path), 0)
+        Some(ConstExpr::Path(path))
     }
 }
 
-fn parse_expr_list_depth(
-    tokens: &[Token],
-    allow_constructors: bool,
-    depth: u32,
-) -> Option<(Vec<ConstExpr<'_>>, u32)> {
+fn parse_expr_list(tokens: &[Token], allow_constructors: bool) -> Option<Vec<ConstExpr<'_>>> {
     let mut out = Vec::new();
-    let mut max_h = 0u32;
     for part in split_top_level_commas(tokens) {
         if part.is_empty() {
             return None;
         }
-        let (expr, h) = parse_full_depth(part, allow_constructors, depth)?;
-        max_h = max_h.max(h);
-        out.push(expr);
+        out.push(parse_full(part, allow_constructors)?);
     }
-    Some((out, max_h))
+    Some(out)
 }
 
-fn parse_struct_fields_depth<'a>(
-    path: &'a [Token],
-    body: &'a [Token],
-    child_depth: u32,
-) -> Option<(ConstExpr<'a>, u32)> {
+fn parse_struct_fields<'a>(path: &'a [Token], body: &'a [Token]) -> Option<ConstExpr<'a>> {
     let mut fields = Vec::new();
     let mut rest = None;
-    let mut max_h = 0u32;
     let parts = split_top_level_commas(body);
     for (idx, part) in parts.iter().enumerate() {
         if part.is_empty() {
@@ -739,9 +640,7 @@ fn parse_struct_fields_depth<'a>(
             if idx + 1 != parts.len() {
                 return None;
             }
-            let (expr, h) = parse_full_depth(&part[2..], true, child_depth)?;
-            max_h = max_h.max(h);
-            rest = Some(Box::new(expr));
+            rest = Some(Box::new(parse_full(&part[2..], true)?));
             continue;
         }
         let Token::Ident(name) = part.first()? else {
@@ -750,14 +649,12 @@ fn parse_struct_fields_depth<'a>(
         if part.len() == 1 {
             fields.push((name.as_str(), None));
         } else if is_standalone_punct(part, 1, ':') {
-            let (expr, h) = parse_full_depth(&part[2..], true, child_depth)?;
-            max_h = max_h.max(h);
-            fields.push((name.as_str(), Some(expr)));
+            fields.push((name.as_str(), Some(parse_full(&part[2..], true)?)));
         } else {
             return None;
         }
     }
-    Some((ConstExpr::Struct { path, fields, rest }, max_h))
+    Some(ConstExpr::Struct { path, fields, rest })
 }
 
 /// Updates an angle-bracket nesting counter while skipping comparison/arrow pairs (`<=`, `>=`,

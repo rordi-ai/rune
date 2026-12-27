@@ -642,35 +642,24 @@ impl ReadyReceipt {
     }
 }
 
-fn is_relaunch_drop_flag(s: &str) -> bool {
-    let Some(stem) = s.strip_prefix("--rune-").or_else(|| s.strip_prefix("--")) else {
-        return false;
-    };
-    RELAUNCH_DROPS.iter().any(|f| f.strip_prefix("--") == Some(stem))
-}
-
-/// `args` without each [`RELAUNCH_DROPS`] flag (or its `--rune-*` alias) and its value, given as
-/// `--flag VALUE` or `--flag=VALUE`. A bare `--` ends Rune option parsing, so `--` and every
-/// argument after it stay untouched, matching Rune's tooling parser. Every other argument stays,
-/// byte for byte and in order.
+/// `args` without each [`RELAUNCH_DROPS`] flag and its value, given as `--flag VALUE` or
+/// `--flag=VALUE`, wherever it stands (a bare `--` ends nothing, as Rune's parser reads it). Every
+/// other argument stays, byte for byte and in order.
 pub fn without_relaunch_drops(args: Vec<OsString>) -> Vec<OsString> {
     let mut out = Vec::with_capacity(args.len());
     let mut it = args.into_iter();
     while let Some(a) = it.next() {
-        if a == "--" {
-            out.push(a);
-            out.extend(it);
-            break;
-        }
-        if a.to_str().is_some_and(is_relaunch_drop_flag) {
+        if RELAUNCH_DROPS.iter().any(|f| a == *f) {
             it.next();
             continue;
         }
-        if a == "--inspect-background" || a == "--rune-inspect-background" {
+        if a == "--inspect-background" {
             continue;
         }
         if a.to_str().is_some_and(|s| {
-            s.split_once('=').is_some_and(|(k, _)| is_relaunch_drop_flag(k))
+            RELAUNCH_DROPS
+                .iter()
+                .any(|f| s.strip_prefix(f).is_some_and(|rest| rest.starts_with('=')))
         }) {
             continue;
         }

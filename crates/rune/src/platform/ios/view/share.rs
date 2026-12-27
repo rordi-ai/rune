@@ -47,7 +47,7 @@ pub(super) unsafe fn present(view: &AnyObject, shown: Shown) {
                 reply.send(result);
             }));
             if res.is_err() {
-                rune_core::eprintln_lossy!("rune: share sheet completion handler panicked");
+                eprintln!("rune: share sheet completion handler panicked");
             }
         },
     );
@@ -61,7 +61,7 @@ pub(super) unsafe fn present(view: &AnyObject, shown: Shown) {
             .files
             .iter()
             .filter_map(|f| f.to_str())
-            .filter_map(|file| NSURL::file_url_with_path(&NSString::from_str(file)))
+            .map(|file| NSURL::file_url_with_path(&NSString::from_str(file)))
             .collect();
         // SAFETY: main-thread UIKit presentation. `UIActivityViewController` copies `done` and
         // invokes it on dismissal or completion. On iPad, `popoverPresentationController` is

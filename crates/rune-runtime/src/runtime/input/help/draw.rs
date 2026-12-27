@@ -46,7 +46,7 @@ impl RuntimeCore {
         let key = look.key;
         let [pad_x, pad_y] = look.padding;
         let (vw, vh) = self.viewport;
-        let margin = if look.margin.is_finite() { look.margin.max(0.0) } else { 0.0 };
+        let margin = look.margin;
         let wrap = look.max_w.unwrap_or(vw - 2.0 * margin - 2.0 * pad_x).max(1.0);
         // Each row (`El::help_row`) is its words, then its keycaps.
         let mut rows = Vec::new();
@@ -118,14 +118,9 @@ impl RuntimeCore {
                 ((e[0] + e[2] - w) * 0.5, y, placed)
             }
         };
-        let max_x = (vw - w - margin).max(margin);
-        let max_y = (vh - h - margin).max(margin);
-        let x = if x.is_finite() { x.clamp(margin, max_x) } else { margin };
-        let y = if y.is_finite() { y.clamp(margin, max_y) } else { margin };
+        let x = x.clamp(margin, (vw - w - margin).max(margin));
+        let y = y.clamp(margin, (vh - h - margin).max(margin));
         let full = [x * s, y * s, w * s, h * s].map(|v| v.round());
-        if !full.iter().all(|v| v.is_finite()) || full[2] < 0.0 || full[3] < 0.0 {
-            return [0.0; 4];
-        }
         // Scales about the middle of the edge facing the element (Kobalte's transform origin).
         let k = scale;
         let pivot = if x >= e[2] {
@@ -154,7 +149,7 @@ impl RuntimeCore {
         let radii = [look.radius * s * k; 4];
         let cast = crate::runtime::paint::state::Caster {
             rect: r, radii, shape: radii, k_px: s, opacity: alpha, srgb, clip: NO_CLIP, fade: [0.0; 4], hole: None,
-            frame_hole: false, opaque: look.fill.a >= 1.0,
+            opaque: look.fill.a >= 1.0,
         };
         for sh in look.shadows.iter().flatten().filter(|sh| sh.color.a > 0.0) {
             crate::runtime::hooks::paint::push_shadow(&mut self.instances, sh, sh.color, &cast);
@@ -179,7 +174,7 @@ impl RuntimeCore {
                     let hb = (look.arrow * s).min((hi - lo).max(0.0) * 0.5);
                     (hb > 0.0).then(|| {
                         let (cmin, cmax) = (lo + hb, hi - hb);
-                        let cx = if cmin < cmax { ((e[0] + e[2]) * 0.5 * s).clamp(cmin, cmax) } else { (lo + hi) * 0.5 };
+                        let cx = if cmin >= cmax { (lo + hi) * 0.5 } else { ((e[0] + e[2]) * 0.5 * s).clamp(cmin, cmax) };
                         let (base_y, tip_y) = if placed == crate::Side::Top {
                             (full[1] + full[3], full[1] + full[3] + hb)
                         } else {
@@ -193,7 +188,7 @@ impl RuntimeCore {
                     let hb = (look.arrow * s).min((hi - lo).max(0.0) * 0.5);
                     (hb > 0.0).then(|| {
                         let (cmin, cmax) = (lo + hb, hi - hb);
-                        let cy = if cmin < cmax { ((e[1] + e[3]) * 0.5 * s).clamp(cmin, cmax) } else { (lo + hi) * 0.5 };
+                        let cy = if cmin >= cmax { (lo + hi) * 0.5 } else { ((e[1] + e[3]) * 0.5 * s).clamp(cmin, cmax) };
                         let (base_x, tip_x) = if placed == crate::Side::Left {
                             (full[0] + full[2], full[0] + full[2] + hb)
                         } else {

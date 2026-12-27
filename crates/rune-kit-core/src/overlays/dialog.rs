@@ -386,11 +386,10 @@ impl Dialog {
                     } else if use_icon_button_metrics {
                         trailing = trailing.child(dismiss);
                     } else {
-                        let side = k.text_size(20.0);
                         trailing = trailing
                             .mt(-2.0)
                             .mr(-2.0)
-                            .child(dismiss.size(side, side).hit_slop(((24.0 - side) * 0.5).max(0.0)));
+                            .child(dismiss.size(k.text_size(20.0), k.text_size(20.0)));
                     }
                 }
                 header = header.child(trailing);
@@ -404,8 +403,7 @@ impl Dialog {
                 } else if use_icon_button_metrics {
                     dismiss
                 } else {
-                    let side = k.text_size(20.0);
-                    dismiss.size(side, side).hit_slop(((24.0 - side) * 0.5).max(0.0)).mt(-2.0).mr(-2.0)
+                    dismiss.size(k.text_size(20.0), k.text_size(20.0)).mt(-2.0).mr(-2.0)
                 };
                 header = header.child(dismiss);
             }

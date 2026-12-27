@@ -90,7 +90,7 @@ impl PaintContentTextFieldCoreExt for RuntimeCore {
         let bb = flow.caret(byte, affinity, width_pt * s);
         let line_h = if bb.y1 > bb.y0 { bb.y1 - bb.y0 } else { spec.style.line_px() * s };
         let glide_x = gliding.then(|| pixel_snap::text_glide(r0));
-        super::caret_shape::shaped_caret_rect(flow, spec.content_str(), byte, spec.style.size, origin[0], origin[1], bb.x0, bb.y0, line_h, tk, s, glide_x, style)
+        helpers::caret_pixel_rect(origin[0], origin[1], bb.x0, bb.y0, line_h, tk, s, glide_x, style)
     }
 
     /// Walks focused field primary/secondary selections and secondary carets for node `n`, invoking
@@ -133,7 +133,7 @@ impl PaintContentTextFieldCoreExt for RuntimeCore {
                     }
                 } else if input_caret.is_some() {
                     let byte = e.display_index(sf).min(spec.display_str(Some(inp)).len());
-                    extra_carets.push(super::caret_shape::caret_rect_for_content(flow, spec, spec.display_str(Some(inp)), byte, aff, inp.caret_style, origin, r0, tk, s, gliding));
+                    extra_carets.push(Self::caret_rect_for_flow(flow, spec, byte, aff, inp.caret_style, origin, r0, tk, s, gliding));
                 }
             }
         }
@@ -429,10 +429,9 @@ impl PaintContentTextFieldCoreExt for RuntimeCore {
             {
                 let flow = laid.view();
                 let e = &inp.edit;
-                let content = spec.display_str(Some(inp));
-                let display_byte = e.display_index(byte).min(content.len());
-                leaf.caret = Some(super::caret_shape::caret_rect_for_content(
-                    flow, spec, content, display_byte, side, inp.caret_style, origin, r[0], tk, s, gliding,
+                let display_byte = e.display_index(byte).min(spec.display_str(Some(inp)).len());
+                leaf.caret = Some(Self::caret_rect_for_flow(
+                    flow, spec, display_byte, side, inp.caret_style, origin, r[0], tk, s, gliding,
                 ));
             }
         }
@@ -494,10 +493,9 @@ impl PaintContentTextFieldCoreExt for RuntimeCore {
                 continue;
             };
             let style = helpers::highlight_caret_style(h);
-            let rect = super::caret_shape::caret_rect_for_content(
+            let rect = Self::caret_rect_for_flow(
                 flow,
                 spec,
-                content,
                 drawn_byte,
                 h.caret_affinity(),
                 Some(style),
@@ -552,7 +550,7 @@ impl PaintContentTextFieldCoreExt for RuntimeCore {
                 && (on_secs + off_secs).is_finite()
                 && started.is_finite()
                 && self.clock.is_finite()
-                && self.clock < started + crate::runtime::selection::blink::idle_timeout_secs()
+                && self.clock < started + crate::runtime::selection::blink::IDLE_TIMEOUT_SECS
             {
                 let vp = [0.0, 0.0, self.viewport.0 * s, self.viewport.1 * s];
                 let clip_vp = intersect(clip, vp);

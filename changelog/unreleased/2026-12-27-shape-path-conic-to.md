@@ -1,1 +1,0 @@
-- **Weighted conic curves on `rune_shape::Path`.** Added `Path::conic_to` (default `0.25` chord-error tolerance) and `Path::conic_to_with_tolerance` to flatten rational quadratic Bézier curves (elliptical, circular, parabolic, and hyperbolic arcs) using adaptive `f64` midpoint subdivision with bounded depth and Skia-compatible degenerate-weight handling (#10340).

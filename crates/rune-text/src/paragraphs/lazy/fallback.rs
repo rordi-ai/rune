@@ -10,9 +10,7 @@ use crate::fonts::blob::FontBlob;
 
 use super::ascii::AsciiShapePlan;
 
-// One slot past `MAX_RANGE_SHAPED_LINES` (64) so a single intervening caret/hit query on an
-// out-of-budget row does not evict a full 64-row budgeted selection's cached advances.
-const MAX_FALLBACK_CACHE_ENTRIES: usize = 65;
+const MAX_FALLBACK_CACHE_ENTRIES: usize = 64;
 const MAX_FALLBACK_CACHE_BYTES: usize = 16 * 1024;
 const MAX_FALLBACK_CACHE_LINE_BYTES: usize = 512;
 const MAX_RETAINED_BUFFER_CAPACITY: usize = 4096;

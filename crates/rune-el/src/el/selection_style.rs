@@ -49,20 +49,6 @@ impl SelectionStyle {
     }
 }
 
-/// Visual shape of a text field's insertion caret ([`CaretStyle::shape`]).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
-pub enum CaretShape {
-    /// Vertical bar at the insertion point (default).
-    #[default]
-    Bar,
-    /// Solid block covering the grapheme cluster after the caret, painted behind the glyph with
-    /// contrasting ink (falling back to a default cell width at end of line or in an empty field).
-    Block,
-    /// Horizontal underline beneath the grapheme cluster after the caret, using
-    /// [`CaretStyle::width`] (default `1.5` pt) as its thickness.
-    Underline,
-}
-
 /// Per-field insertion caret geometry and animation style
 /// ([`El::caret_style`](crate::El::caret_style)).
 ///
@@ -72,21 +58,22 @@ pub enum CaretShape {
 ///
 /// ```
 /// use std::time::Duration;
-/// use rune::{CaretShape, CaretStyle};
+/// use rune::CaretStyle;
 ///
-/// let pill = CaretStyle::new()
-///     .width(2.5)
-///     .inset(1.5)
-///     .radius(1.25)
-///     .pulse(Duration::from_millis(1200));
-/// assert_eq!(pill.width, 2.5);
-/// assert_eq!(pill.shape, CaretShape::Bar);
+/// let pill = CaretStyle {
+///     width: 2.5,
+///     inset: 1.5,
+///     radius: 1.25,
+///     pulse: Some(Duration::from_millis(1200)),
+/// };
+/// assert_eq!(
+///     pill,
+///     CaretStyle::new().width(2.5).inset(1.5).radius(1.25).pulse(Duration::from_millis(1200)),
+/// );
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq)]
-#[non_exhaustive]
 pub struct CaretStyle {
-    /// Caret width in logical points (default: `1.5` pt; clamped to `0.5..=64.0` pt). Also sets
-    /// the line thickness for [`CaretShape::Underline`].
+    /// Caret width in logical points (default: `1.5` pt; clamped to `0.5..=64.0` pt).
     pub width: f32,
     /// Additional vertical inset in logical points from both top and bottom of the caret
     /// (default: `0.0`, preserving the built-in 10% top/bottom line-box margin).
@@ -96,11 +83,6 @@ pub struct CaretStyle {
     /// Optional smooth pulse full-cycle period. When `Some`, opacity eases smoothly with a cosine
     /// curve instead of hard on/off blinking (clamped to `100 ms..=120 s`; zero disables pulse).
     pub pulse: Option<std::time::Duration>,
-    /// Caret shape (default: [`CaretShape::Bar`]).
-    pub shape: CaretShape,
-    /// Optional glyph ink override for the character covered by [`CaretShape::Block`]. When `None`,
-    /// black or white is chosen automatically from the caret colour's relative luminance.
-    pub ink: Option<Color>,
 }
 
 impl Default for CaretStyle {
@@ -131,8 +113,6 @@ impl CaretStyle {
         inset: 0.0,
         radius: 0.0,
         pulse: None,
-        shape: CaretShape::Bar,
-        ink: None,
     };
 
     /// Creates the default caret style (`width: 1.5`, `inset: 0.0`, `radius: 0.0`, `pulse: None`).
@@ -176,41 +156,6 @@ impl CaretStyle {
         self
     }
 
-    /// Sets the caret shape ([`CaretShape::Bar`], [`CaretShape::Block`], or
-    /// [`CaretShape::Underline`]).
-    #[inline]
-    pub const fn shape(mut self, shape: CaretShape) -> Self {
-        self.shape = shape;
-        self
-    }
-
-    /// Overrides the glyph ink colour drawn over a [`CaretShape::Block`] caret.
-    #[inline]
-    pub const fn ink(mut self, ink: Color) -> Self {
-        self.ink = Some(ink);
-        self
-    }
-
-    /// Sets the optional glyph ink colour override for [`CaretShape::Block`] (`None` picks black or
-    /// white automatically from the caret colour's luminance).
-    #[inline]
-    pub const fn with_ink(mut self, ink: Option<Color>) -> Self {
-        self.ink = ink;
-        self
-    }
-
-    /// Resolves the glyph ink colour drawn inside a [`CaretShape::Block`] caret of `caret_color`.
-    #[inline]
-    pub fn block_ink(self, caret_color: Color) -> Color {
-        self.ink.unwrap_or_else(|| {
-            if caret_color.luminance() > 0.179 {
-                Color::BLACK
-            } else {
-                Color::WHITE
-            }
-        })
-    }
-
     /// Returns a copy with non-finite or out-of-range values clamped to safe bounds:
     /// - `width`: `0.5..=64.0` pt (non-finite falls back to `1.5` pt).
     /// - `inset`: `0.0..=1024.0` pt (negative, `-0.0`, or non-finite becomes `0.0`).
@@ -239,7 +184,7 @@ impl CaretStyle {
                 Some(d.clamp(Self::MIN_PULSE, Self::MAX_PULSE))
             }
         });
-        Self { width, inset, radius, pulse, shape: self.shape, ink: self.ink }
+        Self { width, inset, radius, pulse }
     }
 
     /// Whether every field matches [`Self::DEFAULT`] bit-for-bit.
@@ -249,7 +194,7 @@ impl CaretStyle {
     }
 
     #[inline]
-    #[doc(hidden)] pub fn bits(self) -> (u32, u32, u32, Option<std::time::Duration>, CaretShape, Option<[u32; 4]>) {
-        (self.width.to_bits(), self.inset.to_bits(), self.radius.to_bits(), self.pulse, self.shape, self.ink.map(|c| [c.r.to_bits(), c.g.to_bits(), c.b.to_bits(), c.a.to_bits()]))
+    #[doc(hidden)] pub fn bits(self) -> (u32, u32, u32, Option<std::time::Duration>) {
+        (self.width.to_bits(), self.inset.to_bits(), self.radius.to_bits(), self.pulse)
     }
 }

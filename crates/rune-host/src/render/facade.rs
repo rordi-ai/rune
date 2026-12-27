@@ -62,7 +62,7 @@ impl Renderer {
                 #[cfg(not(target_arch = "wasm32"))]
                 handle: gpu.handle(key),
             })));
-        self.gpu_host = Some(Box::new(gpu.host()));
+        self.gpu_host = Some(gpu.host());
     }
 
     #[doc(hidden)] pub fn gpu_instance(&self) -> Option<&rune_gpu::Instance> {
@@ -157,14 +157,13 @@ impl Renderer {
         Self::try_new_classified(device, format).map_err(Into::into)
     }
 
-    #[inline(never)]
     #[doc(hidden)] pub fn try_new_classified(
         device: &rune_gpu::Device,
         format: rune_gpu::TextureFormat,
     ) -> Result<Renderer, ShaderError> {
         ensure_host_services();
         Ok(Renderer {
-            core: Box::new(rune_render_core::RendererCore::try_new_classified(device, format)?),
+            core: rune_render_core::RendererCore::try_new_classified(device, format)?,
             gpu_host: None,
         })
     }
@@ -184,14 +183,13 @@ impl Renderer {
     }
 
     #[doc(hidden)]
-    #[inline(never)]
     pub fn try_new_classic(
         device: &rune_gpu::Device,
         format: rune_gpu::TextureFormat,
     ) -> Result<Renderer, String> {
         ensure_host_services();
         Ok(Renderer {
-            core: Box::new(rune_render_core::RendererCore::try_new_classic(device, format)?),
+            core: rune_render_core::RendererCore::try_new_classic(device, format)?,
             gpu_host: None,
         })
     }
@@ -219,7 +217,6 @@ impl Renderer {
     }
 
     #[cfg(any(test, feature = "test-hooks"))]
-    #[inline(never)]
     #[doc(hidden)] pub fn try_create(
         device: &rune_gpu::Device,
         format: rune_gpu::TextureFormat,
@@ -227,7 +224,7 @@ impl Renderer {
     ) -> Result<Renderer, ShaderError> {
         ensure_host_services();
         Ok(Renderer {
-            core: Box::new(rune_render_core::RendererCore::try_create(device, format, classic)?),
+            core: rune_render_core::RendererCore::try_create(device, format, classic)?,
             gpu_host: None,
         })
     }

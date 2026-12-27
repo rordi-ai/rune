@@ -339,11 +339,10 @@ fn apply_patch_reader_inner(
     }
 
     // Pass 2: create symlinks only after every directory and regular file has been written.
-    for &(path, target) in &deferred_symlinks {
+    for (path, target) in deferred_symlinks {
         symlink_entry(ctx.out_dir, &mut ctx.made_dirs, path, target)?;
         stats.symlinks += 1;
     }
-    crate::path_confinement::validate_on_disk_symlinks(ctx.out_dir, &deferred_symlinks)?;
 
     Ok(stats)
 }
@@ -369,31 +368,33 @@ fn prepare_out_root(out_dir: &Path) -> Result<(), String> {
 }
 
 fn make_dir(path: &Path, root: &Path, made: &mut HashSet<PathBuf>) -> Result<(), String> {
-    let mut pending = Vec::new();
-    let mut cur = path;
-    while !made.contains(cur) {
-        let Some(parent) = cur.parent() else {
-            return Err(failed(format_args!("directory {} has no parent", cur.display())));
-        };
-        if !parent.starts_with(root) {
-            return Err(failed(format_args!("directory {} escapes output root", cur.display())));
-        }
-        pending.push(cur);
-        cur = parent;
+    if made.contains(path) {
+        return Ok(());
     }
+    let Some(parent) = path.parent() else {
+        return Err(failed(format_args!(
+            "directory {} has no parent",
+            path.display()
+        )));
+    };
+    if !parent.starts_with(root) {
+        return Err(failed(format_args!(
+            "directory {} escapes output root",
+            path.display()
+        )));
+    }
+    make_dir(parent, root, made)?;
     let mut builder = DirBuilder::new();
-    builder.recursive(false);
     #[cfg(unix)]
     {
         use std::os::unix::fs::DirBuilderExt as _;
         builder.mode(0o755);
     }
-    for dir in pending.into_iter().rev() {
-        builder
-            .create(dir)
-            .map_err(|e| format!("could not create dir {}: {e}", dir.display()))?;
-        made.insert(dir.to_path_buf());
-    }
+    builder
+        .recursive(false)
+        .create(path)
+        .map_err(|e| format!("could not create dir {}: {e}", path.display()))?;
+    made.insert(path.to_path_buf());
     Ok(())
 }
 

@@ -1,1 +1,0 @@
-- Fixed a race where a `NativeSurface` frame pushed from another thread while a window was recording its just-presented frame could be stamped as already shown and stay off screen until the next push (desktop and Android). Fixes #12056.

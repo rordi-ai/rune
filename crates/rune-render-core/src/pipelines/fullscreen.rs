@@ -5,12 +5,7 @@
 
 enum FullscreenShaders<'a> {
     Raw { vertex: &'a rune_gpu::ShaderModule, fragment: &'a rune_gpu::ShaderModule },
-    Tracked {
-        vertex: &'a rune_gpu::ShaderModule,
-        fragment: &'a rune_gpu::ShaderModule,
-        #[cfg(target_os = "windows")]
-        bypass_dxbc_archive: bool,
-    },
+    Tracked { vertex: &'a rune_gpu::ShaderModule, fragment: &'a rune_gpu::ShaderModule },
 }
 
 /// One fullscreen pass's inputs. [`FullscreenPipeline::new`] takes the common shape
@@ -47,17 +42,7 @@ impl<'a> FullscreenPipeline<'a> {
         shader: &'a rune_gpu::ShaderModule,
         format: rune_gpu::TextureFormat,
     ) -> Self {
-        Self::with_shaders(
-            label,
-            layout,
-            FullscreenShaders::Tracked {
-                vertex: shader,
-                fragment: shader,
-                #[cfg(target_os = "windows")]
-                bypass_dxbc_archive: false,
-            },
-            format,
-        )
+        Self::with_shaders(label, layout, FullscreenShaders::Tracked { vertex: shader, fragment: shader }, format)
     }
 
     #[doc(hidden)]
@@ -70,12 +55,7 @@ impl<'a> FullscreenPipeline<'a> {
         Self::with_shaders(
             label,
             layout,
-            FullscreenShaders::Tracked {
-                vertex: &shaders.vertex,
-                fragment: &shaders.fragment,
-                #[cfg(target_os = "windows")]
-                bypass_dxbc_archive: shaders.bypass_dxbc_archive,
-            },
+            FullscreenShaders::Tracked { vertex: &shaders.vertex, fragment: &shaders.fragment },
             format,
         )
     }
@@ -171,13 +151,12 @@ pub fn fullscreen_pipeline(device: &rune_gpu::Device, pass: FullscreenPipeline<'
                 cache: pipeline_cache.as_deref(),
             },
         ),
-        FullscreenShaders::Tracked {
+        FullscreenShaders::Tracked { vertex, fragment } => crate::dxbc::create_render_pipeline_pair(
+            device,
             vertex,
             fragment,
-            #[cfg(target_os = "windows")]
-            bypass_dxbc_archive,
-        } => {
-            let spec = crate::dxbc::RenderPipelineSpec {
+            false,
+            &crate::dxbc::RenderPipelineSpec {
                 label: Some(pass.label),
                 layout: Some(pass.layout),
                 vertex_entry: Some(pass.vertex_entry),
@@ -187,18 +166,8 @@ pub fn fullscreen_pipeline(device: &rune_gpu::Device, pass: FullscreenPipeline<'
                 fragment_constants: pass.constants,
                 targets: &targets,
                 cache: pipeline_cache.as_deref(),
-            };
-            #[cfg(target_os = "windows")]
-            if bypass_dxbc_archive {
-                rune_gpu::builtin_dxbc::with_enabled(false, || {
-                    crate::dxbc::create_render_pipeline_pair(device, vertex, fragment, false, &spec)
-                })
-            } else {
-                crate::dxbc::create_render_pipeline_pair(device, vertex, fragment, false, &spec)
-            }
-            #[cfg(not(target_os = "windows"))]
-            crate::dxbc::create_render_pipeline_pair(device, vertex, fragment, false, &spec)
-        }
+            },
+        ),
     };
     if pipeline_cache.is_some() {
         if pass.use_uber_cache {

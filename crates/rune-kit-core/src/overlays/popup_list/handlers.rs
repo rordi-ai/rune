@@ -114,6 +114,7 @@ pub(crate) trait PopupBind {
     fn bind_item(&self, item: El, index: usize, id: String) -> El;
     fn bind_viewport(&self, viewport: El) -> El;
     fn scrim(&self, key: String) -> Option<El>;
+    fn bind_content(&self, content: El) -> El;
     fn has_row_heights(&self) -> bool;
     /// `list` as a virtual list of `count` rows keyed by `key` and built by `build` with these
     /// handlers, as each mounts.
@@ -426,6 +427,10 @@ impl PopupBind for ErasedPopupBind {
         None
     }
 
+    fn bind_content(&self, content: El) -> El {
+        content.on_press(self.state.noop_press())
+    }
+
     fn has_row_heights(&self) -> bool {
         false
     }
@@ -493,6 +498,10 @@ impl<S: 'static> PopupBind for PopupHandlers<S> {
     fn scrim(&self, key: String) -> Option<El> {
         let close = self.on_close.clone()?;
         Some(scrim_handler(key, TxHandler::new(move |s: &mut S, _| close(s))))
+    }
+
+    fn bind_content(&self, content: El) -> El {
+        content.on_press(StateCheck::of::<S>().noop_press())
     }
 
     fn has_row_heights(&self) -> bool {

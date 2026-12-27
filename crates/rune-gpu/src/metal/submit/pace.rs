@@ -355,7 +355,7 @@ fn pace_waiter_loop(weak: Weak<Shared>, event: SendEvent, waiter: Arc<PaceWaiter
         }
         for wake in std::mem::take(&mut ready) {
             if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| wake.run())).is_err() {
-                rune_core::eprintln_lossy!("rune-gpu: Metal pace wake callback panicked");
+                eprintln!("rune-gpu: Metal pace wake callback panicked");
             }
         }
     }

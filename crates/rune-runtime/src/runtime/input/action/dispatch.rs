@@ -29,9 +29,9 @@ impl RuntimeCore {
             Action::WindowFocus(false) | Action::FocusControl(_) | Action::HoverFocus(_)
                 | Action::Dismiss(_) | Action::ScrimWheelDismiss(_) | Action::PressingChange(..)
                 | Action::Press(..) | Action::DoublePress(..) | Action::MiddlePress(..)
-                | Action::ModifiedPress(..) | Action::AnyPress(..) | Action::PressWithin(..) | Action::Link(..)
+                | Action::ModifiedPress(..) | Action::AnyPress(..) | Action::Link(..)
                 | Action::LinkSecondary(_, _, _, true, _) | Action::SecondaryPress(..)
-                | Action::PrimaryRepost(_) | Action::SecondaryRepost { .. } | Action::Drag(..) | Action::DragRepeat(..)
+                | Action::SecondaryRepost { .. } | Action::Drag(..) | Action::DragRepeat(..)
                 | Action::EdgeDrag(..) | Action::LongPress(..) | Action::LongPressDrag(..)
                 | Action::DragStart(_) | Action::DragEnd(..) | Action::Wheel(_)
                 | Action::WheelRepost(_) | Action::Gesture(..) | Action::Touch(_)
@@ -151,18 +151,8 @@ impl RuntimeCore {
                 .is_some_and(|f| f(app.states(), visible)),
             Action::Layout(path, rect) => node_tx!(path, on_layout, rect),
             Action::ScreenLayout(path, rect) => node_tx!(path, on_screen_layout, rect),
-            Action::LayoutBounds(path, rect, bounds) => {
-                let Some(i) = self.live_index(&path) else { return false };
-                let Some(f) = self.tree.node(i).handlers.on_layout_bounds.clone() else { return false };
-                f(app.states(), rect, bounds, one);
-                true
-            }
             Action::DrawnLayout(path, rect, _) => node_tx!(path, on_drawn_layout, rect),
             Action::Visible(path, on) => node_tx!(path, on_visible, on),
-            Action::VisibleGone(_, f) => {
-                f(app.states(), false, one);
-                true
-            }
             Action::Intersection(path, entry) => {
                 let Some(f) = self.node(&path).and_then(|n| {
                     n.handlers
@@ -340,18 +330,6 @@ impl RuntimeCore {
                 f(app.states(), button, point, one);
                 true
             }
-            Action::PressWithin(path, button) => {
-                let Some(i) = self.live_index(&path).filter(|&i| self.allowed(i)) else {
-                    return false;
-                };
-                let Some(f) = self.tree.node(i).handlers.on_press_within.clone() else {
-                    return false;
-                };
-                log_event!(self, "press within {path}");
-                one.button = button;
-                f(app.states(), one);
-                true
-            }
             Action::Link(path, k, button, touch, point, clicks) => {
                 one.button = button;
                 one.touch_tap = touch;
@@ -392,7 +370,6 @@ impl RuntimeCore {
                     self.open_image_menu_at(app, &path, point.window_x, point.window_y)
                 }
             }
-            Action::PrimaryRepost(repost) => self.run_primary_repost(app, *repost),
             Action::SecondaryRepost { inner } => self.run_secondary_repost(app, *inner, one),
             Action::Drag(path, d, button) => self.dispatch_drag(app, &path, d, button, false, one),
             Action::DragRepeat(path, d, button) => {

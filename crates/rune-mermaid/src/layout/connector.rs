@@ -70,13 +70,6 @@ fn pen(e: &Edge, paint: &DiagramStyle) -> (Color, f32) {
 /// the way it does around its own label.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn edges(c: &mut Canvas, ctx: &Ctx, edges: &[Edge], labels: &[Option<Measured>], backs: &[Color], titles: &[[f32; 4]], flip: bool, font: TextStyle, paint: &DiagramStyle) {
-    edges_mapped(c, ctx, edges, labels, backs, titles, flip, font, paint, None);
-}
-
-/// [`edges`], optionally mapping each local edge `i` to its original `(edge, from, to)` indices
-/// for piece keys and hover traces when drawing an isolated subgraph scope.
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn edges_mapped(c: &mut Canvas, ctx: &Ctx, edges: &[Edge], labels: &[Option<Measured>], backs: &[Color], titles: &[[f32; 4]], flip: bool, font: TextStyle, paint: &DiagramStyle, orig: Option<&[(usize, usize, usize)]>) {
     enum EdgePlan {
         Route(Route, Option<[f32; 4]>),
         SelfLoop(Option<([f32; 2], [f32; 4])>),
@@ -116,8 +109,7 @@ pub(crate) fn edges_mapped(c: &mut Canvas, ctx: &Ctx, edges: &[Edge], labels: &[
     let mut cuts = CutIndex::new(titles, &all_gaps, has_routed);
     let mut scratch = RunScratch::default();
     for (i, (e, plan)) in edges.iter().zip(plans).enumerate() {
-        let (part_idx, trace_from, trace_to) = orig.map_or((i, e.from, e.to), |m| m[i]);
-        c.part(Some(Part::Index(Kind::Edge, part_idx)));
+        c.part(Some(Part::Index(Kind::Edge, i)));
         let start = c.ops.len();
         let (color, _) = pen(e, paint);
         let back = backs.get(i).copied().unwrap_or(paint.surface);
@@ -206,7 +198,7 @@ pub(crate) fn edges_mapped(c: &mut Canvas, ctx: &Ctx, edges: &[Edge], labels: &[
         }
         // A label with no text draws nothing, so nothing lights.
         let lit_label = lit_label.filter(|l| l.0 < c.labels.len());
-        c.trace(trace_from, trace_to, start, color, lit_label);
+        c.trace(e.from, e.to, start, color, lit_label);
     }
     c.part(None);
 }

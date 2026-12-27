@@ -395,7 +395,7 @@ impl RuneApplicationDelegate {
 
         if self.ivars().activate_ignoring_other_apps {
             window_activation_hack(&app);
-            app.activate();
+            app.activate_ignoring_other_apps(true);
         }
 
         if !self.ivars().init_dispatched.get() {
@@ -409,9 +409,6 @@ impl RuneApplicationDelegate {
     }
 
     fn will_terminate(&self) {
-        if super::hooks::should_defer_will_terminate() {
-            return;
-        }
         self.internal_exit();
         if let Some(payload) = self.ivars().panic_info.take() {
             if let Err(nested) = catch_unwind(AssertUnwindSafe(move || drop(payload))) {

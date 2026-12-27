@@ -9,7 +9,6 @@ use core::marker::PhantomData;
 use core::ptr::{self, NonNull};
 use std::ffi::CString;
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd, RawFd};
-use std::sync::{Mutex, PoisonError};
 
 use self::ext_cache::ExtensionCache;
 
@@ -67,21 +66,6 @@ unsafe impl Send for XcbConn {}
 // SAFETY: See above.
 unsafe impl Sync for XcbConn {}
 
-/// Runs `f` while holding the process-wide X11 connection-open mutex.
-///
-/// `libxcb`'s `xcb_connect` (and `libX11`'s `XOpenDisplay`, which connects through `libxcb`)
-/// calls `libXau`'s `XauFileName` when `XAUTHORITY` is unset. `XauFileName` builds
-/// `$HOME/.Xauthority` in an unsynchronized static buffer, so concurrent calls can free and
-/// write the same allocation, corrupting the heap and aborting in `malloc`.
-///
-/// Callers opening a new X11 connection through `libxcb` or `libX11` must run the open call
-/// inside this helper. `f` must not re-enter `with_connect_lock` or call [`XcbConn::connect`].
-pub fn with_connect_lock<R>(f: impl FnOnce() -> R) -> R {
-    static CONNECT_LOCK: Mutex<()> = Mutex::new(());
-    let _guard = CONNECT_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
-    f()
-}
-
 impl XcbConn {
     /// Connects to an X11 display (`None` uses `$DISPLAY`), returning `(conn, default_screen)`.
     pub fn connect(dpy_name: Option<&str>) -> Result<(Self, usize), ConnectError> {
@@ -92,12 +76,8 @@ impl XcbConn {
         };
         let mut screen: c_int = 0;
         let name_ptr = c_name.as_ref().map_or(ptr::null(), |s| s.as_ptr());
-        let raw = with_connect_lock(|| {
-            // SAFETY: `name_ptr` is either NULL or valid NUL-terminated; `&mut screen` is
-            // writable. `with_connect_lock` serializes `libXau`'s unsynchronized `XauFileName`
-            // static buffer across concurrent `xcb_connect` and `XOpenDisplay` calls.
-            unsafe { (lib.xcb_connect)(name_ptr, &mut screen) }
-        });
+        // SAFETY: `name_ptr` is either NULL or valid NUL-terminated; `&mut screen` is writable.
+        let raw = unsafe { (lib.xcb_connect)(name_ptr, &mut screen) };
         let Some(ptr) = NonNull::new(raw) else {
             return Err(ConnectError::ConnectionFailed(-1));
         };
@@ -417,19 +397,19 @@ impl XcbConn {
                 payloads,
             )
         }?;
-        Ok(VoidCookie { conn: self, seq, consumed: false })
+        Ok(VoidCookie { conn: self, seq, checked: true, consumed: false })
     }
 
-    pub(crate) fn send_void_unchecked(
-        &self,
+    pub(crate) fn send_void_unchecked<'a>(
+        &'a self,
         header: &[u8],
         payloads: &[&[u8]],
-    ) -> Result<UncheckedVoidCookie, ConnectionError> {
+    ) -> Result<VoidCookie<'a>, ConnectionError> {
         // SAFETY: `self.ptr` is live.
         let seq = unsafe {
             send_slices(self.lib, self.ptr.as_ptr(), self.max_req_bytes, 0, true, header, payloads)
         }?;
-        Ok(UncheckedVoidCookie { seq })
+        Ok(VoidCookie { conn: self, seq, checked: false, consumed: false })
     }
 
     pub(crate) fn send_reply<'a, R>(
@@ -538,13 +518,11 @@ impl Drop for XcbConn {
     }
 }
 
-/// Cookie for a checked void X11 request (`XCB_REQUEST_CHECKED`, no reply body).
-///
-/// Errors can be checked synchronously with [`Self::check`] or discarded with
-/// [`Self::ignore_error`]; dropping the cookie unawaited also discards `libxcb`'s pending slot.
+/// Cookie for a void X11 request (no reply body).
 pub struct VoidCookie<'a> {
     conn: &'a XcbConn,
     seq: u64,
+    checked: bool,
     consumed: bool,
 }
 
@@ -557,11 +535,10 @@ impl<'a> VoidCookie<'a> {
 
     /// Synchronously checks whether the server returned an error for this request.
     pub fn check(mut self) -> Result<(), ReplyError> {
+        debug_assert!(self.checked, "check() called on an unchecked VoidCookie");
         self.consumed = true;
         let cookie = XcbVoidCookie { sequence: self.seq as u32 };
-        // SAFETY: `self.conn.ptr` is live and `VoidCookie` is only constructed by
-        // `send_void_checked` (`XCB_REQUEST_CHECKED`), satisfying `xcb_request_check`'s
-        // precondition; returns NULL or a `malloc`'d error.
+        // SAFETY: `self.conn.ptr` is live; `xcb_request_check` returns NULL or a `malloc`'d error.
         let raw_err = unsafe { (self.conn.lib.xcb_request_check)(self.conn.ptr.as_ptr(), cookie) };
         if raw_err.is_null() {
             // SAFETY: `self.conn.ptr` is live.
@@ -581,41 +558,19 @@ impl<'a> VoidCookie<'a> {
     #[inline]
     pub fn ignore_error(mut self) {
         self.consumed = true;
-        // SAFETY: `self.conn.ptr` is live.
-        unsafe { (self.conn.lib.xcb_discard_reply64)(self.conn.ptr.as_ptr(), self.seq) };
-    }
-}
-
-impl Drop for VoidCookie<'_> {
-    fn drop(&mut self) {
-        if !self.consumed {
-            // SAFETY: Reclaims `libxcb`'s pending reply entry when caller drops cookie unchecked.
+        if self.checked {
+            // SAFETY: `self.conn.ptr` is live.
             unsafe { (self.conn.lib.xcb_discard_reply64)(self.conn.ptr.as_ptr(), self.seq) };
         }
     }
 }
 
-/// Cookie for an unchecked void X11 request (sent without `XCB_REQUEST_CHECKED`).
-///
-/// Server errors for unchecked requests arrive asynchronously as [`Event::Error`] on the event
-/// queue rather than via `xcb_request_check`, so this type intentionally exposes only
-/// [`Self::sequence_number`] and does not provide `.check()`:
-///
-/// ```compile_fail
-/// fn cannot_check(cookie: rune_x11::UncheckedVoidCookie) {
-///     let _ = cookie.check();
-/// }
-/// ```
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct UncheckedVoidCookie {
-    seq: u64,
-}
-
-impl UncheckedVoidCookie {
-    /// Returns the 64-bit sequence number assigned by `libxcb`.
-    #[inline]
-    pub fn sequence_number(&self) -> u64 {
-        self.seq
+impl Drop for VoidCookie<'_> {
+    fn drop(&mut self) {
+        if self.checked && !self.consumed {
+            // SAFETY: Reclaims `libxcb`'s pending reply entry when caller drops cookie unchecked.
+            unsafe { (self.conn.lib.xcb_discard_reply64)(self.conn.ptr.as_ptr(), self.seq) };
+        }
     }
 }
 
@@ -669,7 +624,8 @@ impl<'a, R> FdReplyCookie<'a, R> {
         let buf = self.conn.wait_reply_buf(self.seq)?;
         let bytes = buf.as_bytes();
         let nfd = usize::from(*bytes.get(1).ok_or(ParseError::InsufficientData)?);
-        let fds = if nfd > 0 {
+        let mut fds = Vec::with_capacity(nfd);
+        if nfd > 0 {
             // SAFETY: `buf` came from `xcb_wait_for_reply64` with `XCB_REQUEST_REPLY_FDS` and is
             // still alive; `xcb_get_reply_fds` returns a pointer to `nfd` `c_int` FDs stored at
             // the end of `buf` (before `buf` drops).
@@ -683,41 +639,18 @@ impl<'a, R> FdReplyCookie<'a, R> {
             if fds_ptr.is_null() {
                 return Err(ReplyError::ConnectionError(ConnectionError::FdPassingFailed));
             }
-            // SAFETY: `xcb_get_reply_fds` returns a pointer to `nfd` `c_int` slots appended to
-            // `buf`.
-            let raw_fds = unsafe { core::slice::from_raw_parts(fds_ptr, nfd) };
-            // SAFETY: `libxcb` transfers ownership of each non-negative received FD to the caller.
-            unsafe { collect_reply_fds(raw_fds) }?
-        } else {
-            Vec::new()
-        };
+            for i in 0..nfd {
+                // SAFETY: `fds_ptr` points to `nfd` valid received file descriptors.
+                let raw_fd = unsafe { *fds_ptr.add(i) };
+                if raw_fd < 0 {
+                    return Err(ReplyError::ConnectionError(ConnectionError::FdPassingFailed));
+                }
+                // SAFETY: `libxcb` transfers ownership of each received FD to the caller.
+                fds.push(unsafe { OwnedFd::from_raw_fd(raw_fd) });
+            }
+        }
         (self.parse)(bytes, fds).map_err(ReplyError::from)
     }
-}
-
-/// Takes ownership of every non-negative file descriptor in `raw_fds`.
-///
-/// If any slot is negative, every remaining valid descriptor in `raw_fds` is still wrapped in
-/// [`OwnedFd`] and closed on drop before returning [`ConnectionError::FdPassingFailed`].
-///
-/// # Safety
-/// Every non-negative entry in `raw_fds` must be an open, uniquely owned file descriptor
-/// transferred to the caller (for example from `xcb_get_reply_fds`).
-pub(crate) unsafe fn collect_reply_fds(raw_fds: &[c_int]) -> Result<Vec<OwnedFd>, ConnectionError> {
-    let mut fds = Vec::with_capacity(raw_fds.len());
-    let mut failed = false;
-    for &raw_fd in raw_fds {
-        if raw_fd < 0 {
-            failed = true;
-        } else {
-            // SAFETY: Caller transfers ownership of each non-negative FD in `raw_fds`.
-            fds.push(unsafe { OwnedFd::from_raw_fd(raw_fd) });
-        }
-    }
-    if failed {
-        return Err(ConnectionError::FdPassingFailed);
-    }
-    Ok(fds)
 }
 
 impl<R> Drop for FdReplyCookie<'_, R> {

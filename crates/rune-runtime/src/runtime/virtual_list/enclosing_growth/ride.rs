@@ -237,8 +237,7 @@ pub(super) fn ride_nested_deficit(
         motion,
         |n| match virtuals {
             Some(vs) => n.virtual_list()
-                && (n.growth.is_none()
-                    || !vs.get(n.path.as_str()).is_some_and(crate::el::virtual_list::VirtualList::uses_growth_rows)),
+                && !vs.get(n.path.as_str()).is_some_and(crate::el::virtual_list::VirtualList::uses_growth_rows),
             None => n.virtual_list() && !motion.stacks.contains_key(&n.id),
         },
         |n| n.geom_flags.is_exiting(),
@@ -270,8 +269,7 @@ pub(super) fn ride_nested_deficit_tree(
         motion,
         |n| match virtuals {
             Some(vs) => n.virtual_list()
-                && (n.growth.is_none()
-                    || !vs.get(n.path.as_str()).is_some_and(crate::el::virtual_list::VirtualList::uses_growth_rows)),
+                && !vs.get(n.path.as_str()).is_some_and(crate::el::virtual_list::VirtualList::uses_growth_rows),
             None => n.virtual_list() && !motion.stacks.contains_key(&n.id),
         },
         |n| n.geom_flags.is_exiting(),

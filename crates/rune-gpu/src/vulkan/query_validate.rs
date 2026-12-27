@@ -474,15 +474,15 @@ pub(crate) fn check_attachment_extent(
     Ok(())
 }
 
-/// Validates that a color or depth-stencil attachment sample count is a valid Vulkan sample count
-/// and matches prior attachments in the same render pass.
+/// Validates that a color or depth-stencil attachment sample count is non-zero and matches prior
+/// attachments in the same render pass.
 pub(crate) fn check_attachment_samples(
     expected: &mut Option<u32>,
     samples: u32,
 ) -> Result<(), VulkanError> {
-    if crate::vulkan::try_sample_count_to_vk(samples).is_none() {
+    if samples == 0 {
         return Err(VulkanError::InvalidArgument(
-            "render pass attachment sample count must be 1, 2, 4, 8, or 16",
+            "render pass attachment sample count must be > 0",
         ));
     }
     if let Some(prev) = *expected {
@@ -533,9 +533,7 @@ fn check_attachment_view(
     view: &VulkanTextureView,
 ) -> Result<(), VulkanError> {
     check_same_device(shared, &view.inner.shared)?;
-    if !view.usage().contains(TextureUsages::RENDER_ATTACHMENT)
-        || view.raw() == vk::ImageView::null()
-    {
+    if !view.usage().contains(TextureUsages::RENDER_ATTACHMENT) {
         return Err(VulkanError::InvalidArgument(
             "render pass attachment view lacks RENDER_ATTACHMENT usage",
         ));

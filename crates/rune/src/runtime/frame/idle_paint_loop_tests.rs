@@ -767,7 +767,6 @@ fn passive_scroll_keep_allows_idle_build_skip_and_moved_target_rebuilds() {
                     hold: None,
                     fallbacks: Vec::new(),
                     explicit: false,
-                    viewport_was: None,
                 },
             ),
         )

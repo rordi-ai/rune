@@ -95,8 +95,6 @@ impl MarkdownStyle {
         /// ```
         [some] code_scroll_bar(style: crate::ScrollBarStyle) => code_bar;
         [set] quote_rule(c: Color) => quote_rule;
-        /// Rule and title colours for GitHub alerts, in order: note, tip, important, warning, caution.
-        [set] alert_colors(colors: [Color; 5]) => alert_colors;
         /// The colour of a link under the pointer, underlined in it (the link colour by default).
         [some] link_hover(c: Color) => link_hover;
         /// Code blocks' text where the highlighter leaves it uncoloured (the body text colour by
@@ -112,9 +110,6 @@ impl MarkdownStyle {
         /// List markers end where the item's text starts, numbers and bullets alike, as CSS's
         /// `list-style-position: outside` puts them, rather than centred in the marker column.
         [set] list_markers_outside(on: bool) => list_outside;
-        /// Bullet shapes for unordered lists at nesting levels 1, 2 and 3+
-        /// (`[ListMarker::Disc; 3]` by default).
-        [set] list_marker_shapes(shapes: [ListMarker; 3]) => list_marker_shapes;
         /// The marker column of a list inside a list item: `bullets` for bulleted lists and
         /// `numbers` for numbered ones (the top level's [`Self::list`] indent by default).
         [val] list_nested_indent(bullets: f32, numbers: f32) => list_nested = Some([crate::markdown::table::pts(bullets), crate::markdown::table::pts(numbers)]);
@@ -178,33 +173,6 @@ impl MarkdownStyle {
         /// let _s = MarkdownStyle::from_kit(&k).strong_weight(400.0).strong_color(k.c.text_accent);
         /// ```
         [some] strong_color(c: Color) => strong_color;
-        /// Emphasis (`*italic*`) text colour (the surrounding text's colour by default); links
-        /// inside or around emphasis spans keep their link colour, and [`Self::inline_code_text`]
-        /// or [`Markdown::code_link`] keep theirs.
-        ///
-        /// ```no_run
-        /// # use rune_kit_core::{Kit, MarkdownStyle};
-        /// # let k = Kit::neutral(false);
-        /// let _s = MarkdownStyle::from_kit(&k).emphasis_color(k.c.text_accent);
-        /// ```
-        [some] emphasis_color(c: Color) => emphasis_color;
-        /// Unordered list bullet marker colour — both centred `•` markers and
-        /// [`Self::list_markers_outside`] discs ([`Self::muted`] by default).
-        ///
-        /// ```no_run
-        /// # use rune_kit_core::{Kit, MarkdownStyle};
-        /// # let k = Kit::neutral(false);
-        /// let _s = MarkdownStyle::from_kit(&k).list_bullet_color(k.c.text_accent);
-        /// ```
-        [some] list_bullet_color(c: Color) => list_bullet_color;
-        /// Ordered list number marker colour ([`Self::muted`] by default).
-        ///
-        /// ```no_run
-        /// # use rune_kit_core::{Kit, MarkdownStyle};
-        /// # let k = Kit::neutral(false);
-        /// let _s = MarkdownStyle::from_kit(&k).list_number_color(k.c.text_accent);
-        /// ```
-        [some] list_number_color(c: Color) => list_number_color;
     }
     style_setters! {
         /// The width of the column the document lays out in, when the app knows it. With
@@ -239,17 +207,6 @@ impl MarkdownStyle {
         /// let _s = MarkdownStyle::neutral(false).prose_width(696.0).prose_center(true);
         /// ```
         [set] prose_center(on: bool) => prose_center;
-        /// Under [`Self::prose_center`], caps paragraphs, headings, lists and quotes at `points` wide
-        /// from the start edge of the centred [`Self::prose_width`], while other top-level blocks keep
-        /// using the whole `prose_width`. Blocks inside a list or quote stay inside `points`. Does
-        /// nothing without `prose_center` and `prose_width`, or when it is wider than `prose_width`.
-        /// Non-finite or non-positive values clear the cap (off by default).
-        ///
-        /// ```no_run
-        /// # use rune_kit_core::MarkdownStyle;
-        /// let _s = MarkdownStyle::neutral(false).prose_width(696.0).prose_center(true).prose_text_width(560.0);
-        /// ```
-        [pos] prose_text_width(points: f32) => prose_text_width;
         /// Under [`Self::prose_center`] with a known [`Self::text_width`], whether a top-level table
         /// narrower than the prose width hangs its frame and first-column padding into the start
         /// gutter, so the text in its first column lines up with the prose above and below instead

@@ -23,7 +23,7 @@ use crate::time::Instant;
 
 #[doc(hidden)] pub mod tree;
 
-#[doc(hidden)] pub use tree::{IosGroup, IosTreeState};
+#[doc(hidden)] pub use tree::IosTreeState;
 
 /// `UIAccessibilityScrollDirectionRight` (three-finger swipe right -> reveals left content).
 #[doc(hidden)] pub const UI_ACCESSIBILITY_SCROLL_DIRECTION_RIGHT: isize = 1;
@@ -404,11 +404,6 @@ impl IosAdapter {
     #[inline]
     #[doc(hidden)] pub fn elements(&self) -> &[IosElement] {
         self.tree.elements()
-    }
-
-    #[inline]
-    #[doc(hidden)] pub fn groups(&self) -> &[IosGroup] {
-        self.tree.groups()
     }
 
     #[inline]

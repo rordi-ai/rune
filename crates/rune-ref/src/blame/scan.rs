@@ -175,7 +175,6 @@ impl Scene {
                             cursor,
                             close,
                             ctx_stack[depth],
-                            depth,
                             [sx, sy],
                             p.params[2].abs() * 3.0 + 1.0,
                         )
@@ -245,7 +244,6 @@ impl Scene {
                         cursor,
                         close,
                         ctx_stack[depth],
-                        depth,
                         [sx, sy],
                         1.0,
                     )
@@ -391,11 +389,6 @@ impl Scene {
                     cursor += 1;
                     continue;
                 }
-            }
-
-            if p.rect[2] < 0.0 || p.rect[3] < 0.0 || p.params[2] < 0.0 {
-                cursor += 1;
-                continue;
             }
 
             let col = shader::fragment(p, &self.atlas, [sx, sy]);

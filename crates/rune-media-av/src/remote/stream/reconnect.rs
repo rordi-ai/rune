@@ -86,10 +86,6 @@ impl HttpRangeStream {
                         self.wake();
                         return Err(mismatch);
                     }
-                    if let Some(perm_url) = outcome.permanent_url {
-                        st.current_url = perm_url;
-                        st.headers = outcome.effective_headers;
-                    }
                     let got = match &validated {
                         ValidatedRangeBody::Partial { bytes, .. }
                         | ValidatedRangeBody::Full { bytes } => bytes.len() as u64,
@@ -109,10 +105,6 @@ impl HttpRangeStream {
                         drop(st);
                         self.wake();
                         return Err(mismatch);
-                    }
-                    if let Some(perm_url) = outcome.permanent_url {
-                        st.current_url = perm_url;
-                        st.headers = outcome.effective_headers;
                     }
                     let _changed = st.transport.on_success(0);
                     let state = st.transport.state().clone();

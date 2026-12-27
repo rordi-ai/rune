@@ -811,7 +811,6 @@ fn scan_dynamic_excl_matches_dynamic_ok_and_sticky_ancestors_reuse_with_holds() 
                         }),
                         fallbacks: Vec::new(),
                         explicit: false,
-                        viewport_was: None,
                     },
                 ),
             ),

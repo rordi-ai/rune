@@ -135,13 +135,10 @@ impl XdndAction {
     ///   released the drag over the target and the target declined the drop, including when
     ///   dismissing an `XdndActionAsk` popup menu).
     /// - Under XDND v3..=4, `XdndFinished` has no accepted bit or action field, so the action
-    ///   from the last accepted `XdndStatus` is the protocol's answer and counts as confirmed.
-    /// - Under XDND v5, if `XdndFinished` omits the final action (`None`) and falls back to an
-    ///   earlier `XdndStatus` of `Move`, returns `DragOutcome::MovedInferred`.
+    ///   from the last accepted `XdndStatus` is used.
     /// - When accepted with `Private` (winit's own X11 drop receiver sends `XdndActionPrivate`)
     ///   or an unresolved `None`/`Ask` action, falls back conservatively to `Copied` if `Copy`
-    ///   was offered, else `MovedInferred` if only `Move`, else `Linked` if only `Link`, else
-    ///   `Copied`.
+    ///   was offered, else `Moved` if only `Move`, else `Linked` if only `Link`, else `Copied`.
     #[inline]
     #[doc(hidden)] pub const fn finished_outcome(
         accepted: bool,
@@ -153,24 +150,20 @@ impl XdndAction {
         if target_version >= 5 && !accepted {
             return DragOutcome::NotAccepted;
         }
-        let (chosen, confirmed) = if target_version >= 5 {
-            if !matches!(finished_action, Self::None) {
-                (finished_action, true)
-            } else {
-                (status_action, false)
-            }
+        let chosen = if target_version >= 5 && !matches!(finished_action, Self::None) {
+            finished_action
         } else {
-            (status_action, true)
+            status_action
         };
         match chosen {
             Self::Copy => DragOutcome::Copied,
-            Self::Move => if confirmed { DragOutcome::Moved } else { DragOutcome::MovedInferred },
+            Self::Move => DragOutcome::Moved,
             Self::Link => DragOutcome::Linked,
             Self::Private | Self::None | Self::Ask => {
                 if offered.contains(DragOperation::Copy) {
                     DragOutcome::Copied
                 } else if offered.contains(DragOperation::Move) {
-                    DragOutcome::MovedInferred
+                    DragOutcome::Moved
                 } else if offered.contains(DragOperation::Link) {
                     DragOutcome::Linked
                 } else {

@@ -1,1 +1,0 @@
-- Fixed local pointer and drag-payload coordinates on `virtual_rows` containers with growth wrapping every 4096 pt of scroll by restoring the list's stepped scene origin in `to_local`. Fixes #11863.

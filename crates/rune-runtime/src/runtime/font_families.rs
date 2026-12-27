@@ -175,8 +175,7 @@ impl RuntimeCore {
     /// reads (`Tx::read_elements`, input, a11y, flights), an idle arrival frame commits via
     /// `CommitKind::Relayout` without rebuilding `view()` or re-allocating composing editor
     /// buffers, and `settle_layout_reads` still re-runs `view()` in Pass 2 if a read layout box
-    /// moved. Returns `true` when a new frame should be requested (at most once per uncommitted
-    /// `text_epoch`, keeping `commit.relayout` set for covered or hidden windows).
+    /// moved. Returns `true` when the next frame must commit.
     #[doc(hidden)] pub fn follow_font_families(&mut self) -> bool {
         let faces = self.text.follow_full_faces();
         let chosen = self.text.follow_chosen();
@@ -190,16 +189,13 @@ impl RuntimeCore {
             return true;
         }
         if self.text_epoch_behind() {
-            let newly_dirty = self.text.take_measured_unresolved_fallback();
-            if newly_dirty {
+            if self.text.take_measured_unresolved_fallback() {
                 self.commit.clear_memo(&mut self.tree, &mut self.scene);
                 self.commit.layout.mark_all_dirty();
                 self.commit.dirty = true;
             }
             self.commit.relayout = true;
-            let epoch = self.text.text_epoch();
-            return std::mem::replace(&mut self.commit.asked_text_epoch, epoch) != epoch
-                || newly_dirty;
+            return true;
         }
         false
     }

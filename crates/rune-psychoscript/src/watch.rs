@@ -199,7 +199,7 @@ impl Script {
                 }
                 tx.send(()).ok();
             },
-            WatchConfig::new().follow_symlinks(false),
+            WatchConfig::new().follow_symlinks(true),
         )?;
         watcher.watch(dir, RecursiveMode::Recursive)?;
         *self.inner().watch.borrow_mut() = Some(Watch {
@@ -259,8 +259,8 @@ pub(crate) fn apply(inner: &Inner) -> bool {
         }
         WatchEffect::Apply(Err(err)) => {
             inner.drop_spare();
-            inner.note_reload_error(&err);
-            true
+            inner.log(LogLevel::Error, &err.message);
+            false
         }
         WatchEffect::Apply(Ok((sources, compiled, compile))) => match inner.swap(compiled) {
             Ok(report) => {
@@ -269,8 +269,8 @@ pub(crate) fn apply(inner: &Inner) -> bool {
                 true
             }
             Err(err) => {
-                inner.note_reload_error(&err);
-                true
+                inner.log(LogLevel::Error, &err.message);
+                false
             }
         },
     }

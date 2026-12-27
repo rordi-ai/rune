@@ -1,5 +1,4 @@
 use super::*;
-mod bounds;
 #[doc(hidden)] pub mod reports;
 #[doc(hidden)] pub mod resolve;
 #[doc(hidden)] pub use rune_el::runtime::layout_read::*;

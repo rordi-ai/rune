@@ -475,38 +475,23 @@
                         "request line is not valid UTF-8",
                         None,
                     );
-                    write_json_line_into(writer, &resp, &mut write_buf).ok();
-                    return;
+                    if write_json_line_into(writer, &resp, &mut write_buf).is_err() {
+                        return;
+                    }
+                    continue;
                 }
                 Ok(LineRead::Line(line)) => line,
                 Err(_) => return,
             };
 
-            let trimmed = line.trim();
-            if trimmed.is_empty() {
-                continue;
-            }
-            // Close immediately on non-JSON-object framing (e.g. cross-origin browser HTTP
-            // `POST`/`GET`/`OPTIONS` requests, HTTP/2 prefaces, headers, or non-object JSON).
-            // RFC 9110 HTTP methods are tokens that cannot begin with `{`, so disconnecting on
-            // the first non-`{` line prevents HTTP headers and bodies from being parsed later.
-            let non_object_framing = !trimmed.starts_with('{');
-
-            match parse_line(trimmed) {
+            match parse_line(&line) {
                 ParseOutcome::Empty => continue,
                 ParseOutcome::Error(Some(resp)) => {
-                    if write_json_line_into(writer, &resp, &mut write_buf).is_err()
-                        || non_object_framing
-                    {
+                    if write_json_line_into(writer, &resp, &mut write_buf).is_err() {
                         return;
                     }
                 }
-                ParseOutcome::Error(None) => {
-                    if non_object_framing {
-                        return;
-                    }
-                    continue;
-                }
+                ParseOutcome::Error(None) => continue,
                 ParseOutcome::Request(request) => {
                     // Pure wait notifications have no caller to observe completion; drop before
                     // consuming any work permit or waking the UI thread.

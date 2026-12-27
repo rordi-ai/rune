@@ -9,7 +9,6 @@
 //! at list ends, and stops dead when the fingers rest before lifting or under reduced motion.
 
 #[doc(hidden)] pub mod host;
-mod touch_fling;
 
 use super::*;
 use crate::machine::{Attempt, Effects};

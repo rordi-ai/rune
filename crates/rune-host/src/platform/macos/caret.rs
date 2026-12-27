@@ -76,13 +76,12 @@ use crate::window::shell_hooks::PresentFlag;
     {
         return None;
     }
-    let timeout = rune_core::runtime_pods::caret_blink::idle_timeout_secs();
     let begin_time = epoch + started;
-    if timeout <= 0.0 || media_now >= begin_time + timeout {
+    if media_now >= begin_time + IDLE_TIMEOUT_SECS {
         return None;
     }
     let on_frac = (on_secs / period).clamp(0.0, 1.0);
-    Some((begin_time, period, on_frac, timeout))
+    Some((begin_time, period, on_frac, IDLE_TIMEOUT_SECS))
 }
 
 fn build_blink_animation(

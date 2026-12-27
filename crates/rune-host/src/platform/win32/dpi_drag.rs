@@ -684,10 +684,8 @@ impl Win32ResizeModalHook for ResizeModalHook {
             // Standard-frame windows (`!frame::installed`): return `WVR_VALIDRECTS` while drag-sync
             // is active. Custom-frame windows apply the same helper inside `frame::procedure`.
             WM_NCCALCSIZE if wparam != 0 && wants_valid_rects(hwnd) && !super::frame::installed(hwnd) => {
-                if lparam == 0 { return 0; }
-                // SAFETY: with `wparam != 0` and `lparam != 0`, `lparam` is the OS's
-                // `NCCALCSIZE_PARAMS *`, live for this dispatch; `params` holds it raw, so no
-                // reference to it crosses `next`.
+                // SAFETY: with `wparam != 0`, `lparam` is the OS's `NCCALCSIZE_PARAMS *`, live for this
+                // dispatch; `params` holds it raw, so no reference to it crosses `next`.
                 let params = unsafe { NcCalcSize::from_lparam(lparam) };
                 let old_client = params.rect(2);
                 next.call();
@@ -734,9 +732,8 @@ impl Win32ResizeModalHook for ResizeModalHook {
                 }
                 return result;
             }
-            // SAFETY: when `lparam != 0`, `WM_DPICHANGED`'s `lparam` carries the OS-provided suggested `RECT *`.
+            // SAFETY: `WM_DPICHANGED`'s `lparam` carries the OS-provided suggested `RECT *`.
             WM_DPICHANGED if moving(hwnd) && !super::frame::installed(hwnd) => unsafe {
-                if lparam == 0 { return 0; }
                 let suggested = std::ptr::with_exposed_provenance::<RECT>(lparam as usize).read();
                 let result = next.call();
                 if IsWindow(hwnd) != 0 {

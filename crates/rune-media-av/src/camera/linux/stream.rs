@@ -461,7 +461,7 @@ fn run_worker(
             let Some(ref lc) = pipeline.dmabuf_lifecycle else {
                 break 'capture;
             };
-            sample.unpack_frame(&pipeline.import_formats, lc, &pipeline.plane_pool, None)
+            sample.unpack_frame(&pipeline.import_formats, lc, &pipeline.plane_pool)
         };
         match unpacked {
             Ok(SampleUnpack::Frame { frame, .. }) => {

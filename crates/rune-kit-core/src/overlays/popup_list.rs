@@ -304,14 +304,11 @@ impl PopupListCore {
         let has_chrome = header.is_some() || footer.is_some();
         let list = self.build_list_inner(k, bind);
 
-        let mut content = col()
-            .key(key)
-            .preserve_focus_on_press(true)
-            .w(width)
-            .child(crate::headless::dialog_focus_shield());
+        let mut content = col().key(key).preserve_focus_on_press(true).w(width);
         if !has_chrome {
             content = content.padding(padding);
         }
+        content = bind.bind_content(content);
         if let Some(observer) = outside_observer {
             content = content.child(observer);
         }

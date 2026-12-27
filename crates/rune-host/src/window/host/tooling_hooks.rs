@@ -164,7 +164,6 @@ mod desktop {
     #[doc(hidden)] pub struct WindowScriptTurn {
         pub lines: Vec<String>,
         pub ran: bool,
-        pub input: bool,
     }
 
     /// Dyn-compatible runtime view lent to a [`WindowScriptSession`] while replaying due events.

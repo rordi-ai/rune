@@ -360,8 +360,6 @@ pub(crate) struct MacOsWindow {
 impl Drop for MacOsWindow {
     fn drop(&mut self) {
         self.window.get_on_main(|window| autoreleasepool(|| window.close()));
-        // Backstop for windows whose delegate never received `windowWillClose:`.
-        self.delegate.get_on_main(|delegate| autoreleasepool(|| delegate.stop_observing_appearance()));
     }
 }
 
@@ -382,7 +380,7 @@ impl MacOsWindow {
     }
 
     #[inline]
-    pub(super) fn on_main<R: Send>(&self, f: impl FnOnce(&RuneWindowDelegate) -> R + Send) -> R {
+    fn on_main<R: Send>(&self, f: impl FnOnce(&RuneWindowDelegate) -> R + Send) -> R {
         self.delegate.get_on_main(|d| f(d))
     }
 
@@ -785,10 +783,6 @@ impl MacOsWindow {
 
     pub(crate) fn cancel_pending_hide(&self) {
         self.on_main(RuneWindowDelegate::cancel_pending_hide);
-    }
-
-    pub(crate) fn has_pending_hide(&self) -> bool {
-        self.on_main(RuneWindowDelegate::has_pending_hide)
     }
 }
 

@@ -46,11 +46,7 @@ internal class RuneSelectionOverlay(
     private val toolbarRect = Rect()
     private var magnifier: Any? = null
 
-    private var actionModeCallback: ActionMode.Callback? = null
-
-    private fun getOrCreateActionModeCallback(): ActionMode.Callback {
-        actionModeCallback?.let { return it }
-        val cb = object : ActionMode.Callback2() {
+    private val actionModeCallback = object : ActionMode.Callback2() {
         override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {
             populateMenu(menu, toolbarActions, toolbarSuggestions, toolbarLearnLabel)
             return menu.size() > 0
@@ -92,9 +88,6 @@ internal class RuneSelectionOverlay(
                 onToolbarAction(TOOLBAR_DISMISSED)
             }
         }
-        }
-        actionModeCallback = cb
-        return cb
     }
 
     @Suppress("LongParameterList")
@@ -175,9 +168,6 @@ internal class RuneSelectionOverlay(
         right: Float,
         bottom: Float,
     ) {
-        if (Build.VERSION.SDK_INT < 23) {
-            return
-        }
         if (actions == 0 && suggestions.isEmpty()) {
             finishActionModeSilently()
             return
@@ -201,7 +191,7 @@ internal class RuneSelectionOverlay(
         val existing = actionMode
         if (existing == null) {
             actionMode = try {
-                hostView.startActionMode(getOrCreateActionModeCallback(), ActionMode.TYPE_FLOATING)
+                hostView.startActionMode(actionModeCallback, ActionMode.TYPE_FLOATING)
             } catch (_: Throwable) {
                 null
             }

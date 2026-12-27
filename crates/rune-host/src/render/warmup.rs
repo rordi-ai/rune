@@ -17,11 +17,10 @@ const _: fn() = || {
 impl Renderer {
     /// Attaches a `WarmRenderer` as a `Renderer` with no native surface renderer.
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
-    #[inline(never)]
     #[doc(hidden)] pub fn from_warm(warm: WarmRenderer) -> Renderer {
         super::ensure_host_services();
         Renderer {
-            core: Box::new(rune_render_core::RendererCore::from_warm(warm)),
+            core: rune_render_core::RendererCore::from_warm(warm),
             gpu_host: None,
         }
     }
@@ -37,7 +36,7 @@ impl Renderer {
     #[doc(hidden)] pub fn from_warm_boxed(warm: Box<WarmRenderer>) -> Box<Renderer> {
         super::ensure_host_services();
         Box::new(Renderer {
-            core: Box::new(rune_render_core::RendererCore::from_warm(*warm)),
+            core: rune_render_core::RendererCore::from_warm(*warm),
             gpu_host: None,
         })
     }

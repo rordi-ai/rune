@@ -42,24 +42,20 @@ pub(crate) fn attach<S: 'static>() -> &'static Attach {
 }
 
 fn press<S: 'static>(el: &mut El, cb: Rc<Callback>, key: Option<Rc<str>>, fields: Fields) {
-    el.set_on_press(move |s: &mut S, tx: &mut rune::Tx| {
-        run_event(s, tx, &cb, "press", key.clone(), fields.clone());
-    });
+    el.set_on_press(move |s: &mut S, tx: &mut rune::Tx| run_press(s, tx, &cb, key.clone(), &fields));
 }
 
-pub(crate) fn run_event<S: 'static>(
+pub(crate) fn run_press<S: 'static>(
     s: &mut S,
     tx: &mut rune::Tx,
     cb: &Rc<Callback>,
-    kind: &'static str,
     key: Option<Rc<str>>,
-    fields: Fields,
+    fields: &Fields,
 ) {
     if let Some(script) = cb.script.upgrade() {
         let mods = tx.mods();
         let event = Event {
-            kind,
-            fields,
+            fields: fields.clone(),
             ..Event::press(key, mods.shift, mods.alt, mods.cmd)
         };
         script.around_write(s, Some(tx), |tx| {

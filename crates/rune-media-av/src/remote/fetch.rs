@@ -6,9 +6,7 @@ use super::cache::{ChunkCacheConfig, invalid_config};
 use super::prefetch::PrefetchConfig;
 use super::protocol::{ByteRange, find_header};
 use super::state::ReconnectPolicy;
-use super::url::{
-    RedirectGuard, UrlPolicy, ValidatedUrl, sanitize_validator_value, strip_sensitive_headers,
-};
+use super::url::{RedirectGuard, UrlPolicy, ValidatedUrl, strip_sensitive_headers};
 use std::fmt;
 use std::time::Duration;
 
@@ -68,16 +66,15 @@ pub struct FetchRequest {
 
 impl FetchRequest {
     /// Materializes the complete HTTP header list for this request, including `Range` and
-    /// `If-Range` when present (omitting `If-Range` if its value contains forbidden control
-    /// characters or exceeds the validator length cap).
+    /// `If-Range` when present.
     #[must_use]
     pub fn to_http_headers(&self) -> Vec<(String, String)> {
         let mut out = Vec::with_capacity(self.headers.len() + 2);
         out.extend_from_slice(&self.headers);
         if let Some(range) = self.range {
             out.push(("Range".to_owned(), range.to_header_value()));
-            if let Some(if_range) = self.if_range.as_deref().and_then(sanitize_validator_value) {
-                out.push(("If-Range".to_owned(), if_range.to_owned()));
+            if let Some(if_range) = &self.if_range {
+                out.push(("If-Range".to_owned(), if_range.clone()));
             }
         }
         out
@@ -425,8 +422,7 @@ pub(super) fn fetch_following_redirects(
     if_range: Option<String>,
 ) -> Result<RedirectOutcome, StepError> {
     let mut guard = RedirectGuard::new(initial_url);
-    let mut permanent_prefix_open = true;
-    let mut permanent_target: Option<(ValidatedUrl, Vec<(String, String)>)> = None;
+    let mut saw_permanent = false;
     let max_body_bytes = match method {
         FetchMethod::Head => 0,
         FetchMethod::Get => {
@@ -465,25 +461,24 @@ pub(super) fn fetch_following_redirects(
             let step = guard
                 .step(location, &config.url_policy)
                 .map_err(StepError::fatal)?;
+            if matches!(resp.status, 301 | 308) {
+                saw_permanent = true;
+            }
             if step.strip_credentials {
                 strip_sensitive_headers(&mut active_headers);
-            }
-            if permanent_prefix_open && matches!(resp.status, 301 | 308) {
-                permanent_target = Some((step.next_url, active_headers.clone()));
-            } else {
-                permanent_prefix_open = false;
             }
             continue;
         }
 
-        let (permanent_url, effective_headers) = match permanent_target {
-            Some((url, headers)) => (Some(url), headers),
-            None => (None, active_headers),
+        let permanent_url = if saw_permanent {
+            Some(guard.current().clone())
+        } else {
+            None
         };
         return Ok(RedirectOutcome {
             response: resp,
             permanent_url,
-            effective_headers,
+            effective_headers: active_headers,
         });
     }
 }

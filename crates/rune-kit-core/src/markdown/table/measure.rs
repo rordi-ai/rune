@@ -359,12 +359,10 @@ impl Renderer<'_> {
                 inline_code_key,
                 mk,
                 self.link_pill.as_ref().map(|(_, tid)| (*tid, self.link_keys.link_pill)),
-                self.s.link_icon.map(|v| v.map(f32::to_bits)),
                 cap.to_bits(),
                 self.s.table_pad.map(f32::to_bits),
                 head_pad.map(f32::to_bits),
                 self.s.table_flush_left,
-                self.word_break,
             )
                 .hash(&mut kh);
             if self.inline_text.is_some() {
@@ -623,7 +621,7 @@ impl Renderer<'_> {
         // as a web page's `overflow-x: auto` wrapper keeps its fill and ring while the table
         // inside it scrolls.
         let fixed = s.text_width.filter(|_| self.scroll_wide).map(|w| {
-            let col_w = if top_level { w } else { s.prose_cap().map_or(w, |pw| pw.min(w)) };
+            let col_w = if top_level { w } else { s.prose_width.map_or(w, |pw| pw.min(w)) };
             let text = (col_w - self.flow.get().inset).max(0.0);
             // In a wider column, a table that fits the prose measure keeps that measure (or hugs
             // its content at the measure's start edge, see `start_at_measure`) so it lines up with

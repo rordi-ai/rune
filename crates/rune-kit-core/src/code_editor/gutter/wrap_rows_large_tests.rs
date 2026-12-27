@@ -417,7 +417,6 @@ fn tier_crossing_multicaret_concurrent_editors_secure_and_rest_trim() {
                 wrap_width: None,
                 wrap_pending: false,
                 wrap_anywhere: false,
-                word_break: rune::WordBreak::Normal,
                 line_starts: None,
                 format_numbers: true,
             },
@@ -504,7 +503,6 @@ fn gutter_plan_uniform_fast_path_matches_general_path_across_digit_boundaries() 
                     wrap_width: None,
                     wrap_pending: false,
                     wrap_anywhere: false,
-                    word_break: rune::WordBreak::Normal,
                     line_starts: None,
                     format_numbers: true,
                 };
@@ -587,7 +585,7 @@ fn oracle_from_measure_line_metrics(
     if display_text.is_empty() {
         return CachedLineMetrics::empty_uniform(line_count, line_px);
     }
-    let opts = super::measure::layout_options(wrap_width, wrap_anywhere, rune::WordBreak::Normal);
+    let opts = super::measure::layout_options(wrap_width, wrap_anywhere);
     let lines = rune::text::measure_line_metrics_with(display_text, style, wrap_width, opts);
     let mut per_line: Vec<Vec<f32>> = vec![Vec::new(); line_count];
     let bytes = display_text.as_bytes();

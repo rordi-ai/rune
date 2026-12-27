@@ -191,7 +191,6 @@ impl RuntimeCore {
             has_sticky,
             tx,
             ctx.instant,
-            self.commit.defaults.default_transition,
             ctx.drew_nothing,
             ctx.exit_parents,
             ctx.park_scene_roots,

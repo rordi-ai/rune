@@ -11,7 +11,6 @@ pub mod bundle;
 pub mod detect;
 pub mod handoff_spawn;
 pub mod plain;
-mod platform;
 pub mod receipt;
 pub(crate) mod recovery;
 mod stage;
@@ -103,8 +102,13 @@ pub struct WindowsPlatform {
     last_stage_allows_fallback: AtomicBool,
 }
 
-pub use platform::platform;
-pub(crate) use platform::platform_with;
+/// Constructs the default [`Platform`] backend for [`crate::platform::make_platform`].
+///
+/// Requires a configured feed/transport via [`WindowsPlatform::build`] for network updates;
+/// returns `None` when called without a feed.
+pub fn platform(_exe: &Path, _config: &UpdaterConfig) -> Option<Arc<dyn Platform>> {
+    None
+}
 
 impl WindowsPlatform {
     /// Builds a Windows updater backend wired to explicit `feed`, `transport`, `store`, and `hooks`.

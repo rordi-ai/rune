@@ -3,12 +3,6 @@
 
 #![deny(unsafe_code)]
 
-// Ignore closed-pipe stderr errors (EPIPE / ERROR_NO_DATA) so runtime diagnostics never panic.
-#[allow(unused_macros)]
-macro_rules! eprintln {
-    ($($arg:tt)*) => { ::rune_core::eprintln_lossy!($($arg)*) };
-}
-
 #[doc(hidden)] pub mod a11y;
 #[doc(hidden)] pub mod app_drag;
 #[doc(hidden)] pub mod chrome;
@@ -189,7 +183,7 @@ pub use rune_paint::{
     MAX_SHADER_UNIFORM_FLOATS, ShaderPending, ShaderSpec, ShaderStatus,
 };
 pub use rune_transfer::clipboard::{
-    ClipboardContent, ClipboardImage, ClipboardOffer, ClipboardReadCancel, ClipboardReadError, ClipboardReadOptions, ClipboardSubscription, ClipboardWrite,
+    ClipboardContent, ClipboardImage, ClipboardOffer, ClipboardSubscription, ClipboardWrite,
     CopyError, CopyImageError, SecretCopy, SecretState, WebFile,
 };
 pub use rune_transfer::drag_out::{
@@ -209,7 +203,7 @@ pub use text::{
     IconSource,
     InlineAlign, InlineBox, LazyFont, LineHeightMode, LineLayout, LineWidgetHeight, Link,
     LinkPaint, MiddleFit, MiddleTruncate, MiddleTruncateOptions, OwnedIcon, PositionedText, ScriptTag, Span, SpanBox,
-    SpanFamily, SpanStyle, SubpixelOrder, TextCase, TextColumns, TextDecoration, TextHighlight, WordBreak,
+    SpanFamily, SpanStyle, SubpixelOrder, TextCase, TextColumns, TextDecoration, TextHighlight,
 };
 pub use shape::{Area, FillRule, LineCap, LineJoin, Path, PathCommand, Shape, StrokeStyle};
 pub use theme::Theme;
@@ -226,12 +220,12 @@ pub use chrome::Chrome;
 pub use clipboard::{ClipboardReadKind, ClipboardReadRequest};
 pub use el::MultiCaretClick;
 #[doc(hidden)] pub use el::PathBind;
-pub use el::layout_watch::{IntersectionEntry, IntersectionSpec, LayoutBound, LayoutBounds, ScrollPos, ScrollSource};
+pub use el::layout_watch::{IntersectionEntry, IntersectionSpec, ScrollPos, ScrollSource};
 pub use el::motion::{MotionBlur, MotionIntent};
 pub use el::{
     A11yActionHandler, A11yTextAction, AcceptsDragHandler, AcceptsPayloadHandler, ActionHandler, AdaptiveGlyph, Align,
     AlignContent, Anchor, AnyPressHandler, AppHideRequest, AsHostedNativeView, AutoComplete, Autocapitalize, Autofill,
-    BackGestureHandler, BackdropBlur, BoolHandler, ButtonHandler, CaretShape, CaretStyle, Current, Cursor,
+    BackGestureHandler, BackdropBlur, BoolHandler, ButtonHandler, CaretStyle, Current, Cursor,
     CursorImage, Cycle, Direction, DotCycle, DotCycleDot, Drag, DragAutoScroll, DragEndHandler,
     DragHandler, DragPayloadHandler, DragPreviewHandler, DropDescription, DropDescriptionKind,
     DropFeedback, DropFileHandlesHandler, DropFilesHandler, DropInfo, DropTextHandler, EditLens,
@@ -242,7 +236,7 @@ pub use el::{
     InputPasteHandler, InputPress, InputPressHandler, IntoPressHandler, IntoTextStr, JustifyItems,
     JustifySelf, KeyHandler, KeyboardDismissMode, LargeContentSpec, LayoutHandler, LineFill,
     LinkFocusHandler, LinkHandler, LinkHoverHandler, LinkSecondaryHandler, LiveRegion,
-    MagicTapHandler, MagnifyHandler, MaintainVisibleContentPosition, OptionAsAlt, Orientation, Outline, OverlayTarget,
+    MagicTapHandler, MagnifyHandler, OptionAsAlt, Orientation, Outline, OverlayTarget,
     OverscrollBehavior, PasteContentHandler, PasteHandler, PayloadDragEndHandler,
     PayloadDragStartHandler, PayloadDropHandler, PayloadHoverHandler, Phase, PhysicalInputHandler,
     PillPressHandler, PillStyle, PointerEvent, PointerHandler, PointerKind, PointerLockHandler,
@@ -251,7 +245,7 @@ pub use el::{
     ScrollSnapAlign, ScrollSnapAxis, ScrollSnapHandler, ScrollSnapStop, ScrollSnapType, ScrollSpec,
     SecretEditLens, SelectionChangeHandler, SelectionMenuBuildHandler, SelectionMenuPickHandler,
     SelectionStyle, ShaderUniforms, Shadow, SharedSpans, Shell, Side, SmartMagnifyHandler,
-    DEFAULT_SUBTREE_CAPTURE_MAX_BYTES, SpellcheckLanguagesHandler, StandardUndoItem, StandardUndoState, StepHandler,
+    DEFAULT_SUBTREE_CAPTURE_MAX_BYTES, SpellcheckLanguagesHandler, StepHandler,
     SubtreeCaptureOptions, SwipeEdge, SystemContextMenuActionHandler,
     SystemContextMenuBuildHandler, TextAnchor, TextGeometryLine, TextHelp, TextPath, TextShadow,
     TextStr, TextStroke, TouchHandler, Tx, TxHandler, ValueHandler, VirtualFill, VirtualItems,
@@ -314,7 +308,7 @@ pub use runtime::{
     ElementInfo, Env, HelpLook, HighlightAnchor, HighlightLayout, HighlightLayoutBatch,
     HighlightLayoutQuery, ImageMenu, KeyboardCurve, KeyboardShift, LayoutNode, Pick, Picked, Provided, RawPointerInput,
     ResolvedTextStyle, SelectedText, SelectionChange, StaticHtmlError, StaticHtmlOptions,
-    StaticHtmlSnapshot, TextCaretGeometry, TextHit, TextLine, TextMark, TextSelection, TouchHandleAnchor, TouchPhase,
+    StaticHtmlSnapshot, TextHit, TextLine, TextMark, TextSelection, TouchHandleAnchor, TouchPhase,
     TouchSelectionHandle, TouchSelectionKind, TouchSelectionSnapshot, VirtualDocumentCopyRange,
     VirtualDocumentEndpoint, VirtualEndpointGeometry, VirtualEndpointState, VirtualRangeGeometry,
     VirtualSelectionAffinity, VirtualSelectionEndpoint, VirtualSelectionHit, VirtualSelectionQuery,

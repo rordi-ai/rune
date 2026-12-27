@@ -734,7 +734,6 @@ fn acquire(overlay: &mut OverlayFrame<'_>) -> Acquire<rune_gpu::SurfaceTexture> 
 
 #[inline]
 fn step_runtime(overlay: &mut OverlayFrame<'_>) -> StepInfo {
-    overlay.core.flush_placement(overlay.app);
     let now = crate::time::now();
     overlay.now = Some(now);
     #[cfg(not(target_os = "macos"))]

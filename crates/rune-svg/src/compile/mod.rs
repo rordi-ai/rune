@@ -318,7 +318,6 @@ pub struct CompiledSvg {
     pub(crate) default_stroke_scale: f32,
     pub(crate) cmds: Vec<DrawCmd>,
     pub(crate) budget_snapshot: CompileBudget,
-    pub(crate) dropped_text: bool,
 }
 
 impl CompiledSvg {
@@ -335,13 +334,6 @@ impl CompiledSvg {
         opts: &CompileOptions,
     ) -> Result<Self, SvgError> {
         scratch::compile_fragment(body, default_view_box, opts)
-    }
-
-    /// Whether at least one visible `<text>` or `<foreignObject>` element was omitted because the
-    /// `text` feature is disabled or no non-empty font set was supplied.
-    #[inline]
-    pub fn has_dropped_text(&self) -> bool {
-        self.dropped_text
     }
 
     /// Resolved intrinsic CSS-pixel dimensions `[width, height]`.

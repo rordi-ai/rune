@@ -492,8 +492,7 @@ impl RuntimeCore {
         let mut deferred = crate::runtime::frame::EndOfFrameRequests::take_from(&mut post_tx);
         self.latch_requests(app, &mut post_tx);
         if wanted_paste && self.edit.clipboard().is_some() {
-            let mut taken = self.take_action_queue().into_vec();
-            for queued in taken.drain(..) {
+            for queued in std::mem::take(&mut self.frame.queue) {
                 if !matches!(queued.action, Action::Paste(..)) {
                     self.frame.queue.push_queued(queued);
                     continue;
@@ -506,7 +505,6 @@ impl RuntimeCore {
                     app.notify_state_changed();
                 }
             }
-            self.recycle_action_vec(taken);
             deferred.extend_from(&mut post_tx);
             self.latch_requests(app, &mut post_tx);
         }

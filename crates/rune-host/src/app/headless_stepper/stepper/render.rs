@@ -323,10 +323,7 @@ use super::resolve_stepper_capture_plan;
     mut args: SubmitArgs,
 ) -> Result<SubmitOut, SubmitErr> {
     #[cfg(not(target_arch = "wasm32"))]
-    if recorded_gpu_timestamps
-        && let Some(timer) = gpu_timer.as_ref()
-        && !timer.needs_deferred_resolve()
-    {
+    if recorded_gpu_timestamps && let Some(timer) = gpu_timer.as_ref() {
         timer.resolve_into(&mut args.encoder);
     }
 
@@ -383,7 +380,7 @@ use super::resolve_stepper_capture_plan;
 
     #[cfg(not(target_arch = "wasm32"))]
     let gpu_ms = if recorded_gpu_timestamps {
-        gpu_timer.and_then(|timer| timer.resolve_and_read_ms(&gpu.device, &gpu.queue))
+        gpu_timer.and_then(|timer| timer.read_ms(&gpu.device))
     } else {
         None
     };

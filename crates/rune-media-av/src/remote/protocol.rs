@@ -2,7 +2,6 @@
 //! strict response validation (RFC 9110).
 
 use super::RemoteError;
-use super::url::sanitize_validator_value;
 use std::fmt;
 use std::time::Duration;
 
@@ -202,15 +201,16 @@ pub struct ResourceValidators {
 }
 
 impl ResourceValidators {
-    /// Extracts entity validators from response headers, ignoring values that contain forbidden
-    /// ASCII control characters or exceed the validator header length cap.
+    /// Extracts entity validators from response headers.
     #[must_use]
     pub fn from_headers(headers: &[(String, String)]) -> Self {
         let etag = find_header(headers, "etag")
-            .and_then(sanitize_validator_value)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
             .map(str::to_owned);
         let last_modified = find_header(headers, "last-modified")
-            .and_then(sanitize_validator_value)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
             .map(str::to_owned);
         let accept_ranges_bytes = find_header(headers, "accept-ranges").and_then(|val| {
             let mut has_bytes = false;
@@ -233,25 +233,23 @@ impl ResourceValidators {
         Self { etag, last_modified, accept_ranges_bytes }
     }
 
-    /// Returns `true` when `etag` is a valid, strong entity-tag (RFC 9110 §8.8.3, not prefixed
-    /// with `W/`).
+    /// Returns `true` when `etag` is a strong entity-tag (RFC 9110 §8.8.3, not prefixed with
+    /// `W/`).
     #[must_use]
     pub fn is_strong_etag(&self) -> bool {
         self.etag
             .as_deref()
-            .and_then(sanitize_validator_value)
             .is_some_and(|tag| !tag.starts_with("W/") && !tag.starts_with("w/"))
     }
 
     /// Returns a safe `If-Range` header value per RFC 9110 §13.1.5 (strong `ETag` preferred,
-    /// falling back to `Last-Modified`; weak ETags and values with forbidden control characters
-    /// are never used for `If-Range`).
+    /// falling back to `Last-Modified`; weak ETags are never used for `If-Range`).
     #[must_use]
     pub fn if_range_value(&self) -> Option<&str> {
         if self.is_strong_etag() {
-            return self.etag.as_deref().and_then(sanitize_validator_value);
+            return self.etag.as_deref();
         }
-        self.last_modified.as_deref().and_then(sanitize_validator_value)
+        self.last_modified.as_deref()
     }
 
     /// Validates `incoming` against pinned validators, adopting missing fields on first sight and

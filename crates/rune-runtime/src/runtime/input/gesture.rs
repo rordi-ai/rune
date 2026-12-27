@@ -675,8 +675,7 @@ impl RuntimeCore {
             }).collect(),
         };
         for i in matched {
-            let mut point = self.pointer_event(i, x, y).with_touch(touch);
-            point.pressing = true;
+            let point = self.pointer_event(i, x, y).with_touch(touch);
             let path = self.tree.node(i).path.clone();
             self.frame.queue.push_press(Action::AnyPress(path, button, point), activation);
         }
@@ -716,7 +715,7 @@ impl RuntimeCore {
         let _ = primary_paste;
         if self.modal_blocking_point(x, y).is_some() { let _ = self.disarm_space_for_pointer(None); self.pointer.clear_press_clicks(); return; }
         let hit = self.top_hit_id_at(x, y).and_then(|id| self.tree.slot_of_id(id));
-        self.queue_press_within(button, x, y, None, activation); let middle = button == PointerButton::Middle;
+        let middle = button == PointerButton::Middle;
         let target = std::iter::successors(hit, |&i| self.tree.node(i).parent())
             .take_while(|&i| !self.subtree_exiting(i) && self.allowed(i))
             .find_map(|i| {

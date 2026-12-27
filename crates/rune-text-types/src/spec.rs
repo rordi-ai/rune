@@ -13,7 +13,7 @@ use crate::direction::{Direction, Flow, TextDir};
 use crate::hash;
 use crate::locale::Language;
 use crate::span::{
-    InlineBoxRun, LineHeightMode, LineWidgetRun, PillChip, Span, SpanBoxRun, SpanProof, SpanStyle, WordBreak,
+    InlineBoxRun, LineHeightMode, LineWidgetRun, PillChip, Span, SpanBoxRun, SpanProof, SpanStyle,
 };
 
 /// Default monospace tab stop interval in space columns (`4`), matching CSS `tab-size: 4`.
@@ -35,7 +35,6 @@ pub struct TextInput<'a, P> {
     pub element_features: &'a [([u8; 4], u16)],
     pub mono_tab_columns: NonZeroU8,
     pub line_height_mode: LineHeightMode,
-    pub word_break: WordBreak,
     pub text_indent: f32,
     pub hanging_indent: HangingIndent,
     pub line_layouts: &'a [LineLayout],
@@ -91,7 +90,6 @@ impl<'a, P> TextInput<'a, P> {
             element_features: &[],
             mono_tab_columns: DEFAULT_MONO_TAB_COLUMNS,
             line_height_mode: LineHeightMode::Relative,
-            word_break: WordBreak::Normal,
             text_indent: 0.0,
             hanging_indent: HangingIndent::None,
             line_layouts: &[],
@@ -217,7 +215,6 @@ impl<P> TextInput<'_, P> {
         let key = crate::mix_element_features(key, self.element_features);
         let key = crate::mix_mono_tab_columns(key, self.mono_tab_columns);
         let key = crate::mix_line_height_mode(key, self.line_height_mode);
-        let key = crate::mix_word_break(key, self.word_break);
         let key = crate::mix_language(key, self.language);
         crate::byte_ordered(crate::directed(key, self.base()), self.is_byte_order())
     }

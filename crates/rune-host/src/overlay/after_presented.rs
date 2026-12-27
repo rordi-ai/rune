@@ -429,7 +429,6 @@ impl OverlayCore {
             self.hide(app);
             return;
         }
-        self.begin_drag_out(app.rt_mut());
         if self.presence.drawing() {
             self.quiet.step(frame::QuietEvent::TimerDue { resting: self.idle && !self.dirty });
             self.dirty = true;

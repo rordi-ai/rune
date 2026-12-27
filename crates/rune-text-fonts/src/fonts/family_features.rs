@@ -222,9 +222,7 @@ pub fn merge_family_features(
     }
     if let Some(off) = mono_off {
         for &feat in off {
-            if !base.iter().any(|f| f.tag == feat.tag) {
-                push_engine_feature(&mut out, feat);
-            }
+            push_engine_feature(&mut out, feat);
         }
     }
     for &(tag, value) in span_extra {

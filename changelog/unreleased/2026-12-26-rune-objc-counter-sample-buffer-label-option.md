@@ -1,1 +1,0 @@
-- `rune-objc`: `MTLCounterSampleBuffer::label` now returns `Option<NSString>` instead of panicking when the sample buffer was created from a descriptor with the default `nil` label, matching `impl_mtl_label!` and `impl_ro_label!`.

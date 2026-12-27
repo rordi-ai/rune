@@ -166,26 +166,24 @@ pub(crate) fn is_visible_rows_container(node: &NodeRef<'_>) -> bool {
 }
 
 fn collect_tree_rows(node: &NodeRef<'_>, out: &mut Vec<NodeId>) {
-    let mut stack: Vec<NodeRef<'_>> = node.filtered_children(&filter).rev().collect();
-    while let Some(child) = stack.pop() {
+    for child in node.filtered_children(&filter) {
         match child.role() {
             Role::Tree => {}
             Role::TreeItem => {
                 out.push(child.id());
-                stack.extend(child.filtered_children(&filter).rev());
+                collect_tree_rows(&child, out);
             }
-            _ => stack.extend(child.filtered_children(&filter).rev()),
+            _ => collect_tree_rows(&child, out),
         }
     }
 }
 
 fn collect_table_rows(node: &NodeRef<'_>, out: &mut Vec<NodeId>) {
-    let mut stack: Vec<NodeRef<'_>> = node.filtered_children(&filter).rev().collect();
-    while let Some(child) = stack.pop() {
+    for child in node.filtered_children(&filter) {
         match child.role() {
             Role::Row => out.push(child.id()),
             Role::Table | Role::Grid | Role::TreeGrid | Role::Tree => {}
-            _ => stack.extend(child.filtered_children(&filter).rev()),
+            _ => collect_table_rows(&child, out),
         }
     }
 }

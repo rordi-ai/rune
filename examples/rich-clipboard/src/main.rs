@@ -11,8 +11,7 @@
 //! HTML. "Copy formatted" puts plain text, HTML and RTF on the clipboard: paste it into
 //! TextEdit or Mail and it keeps its bold and italic. "Read clipboard" looks without pasting.
 //! "Check revision" reads `rune::clipboard::revision()` without opening the clipboard's
-//! contents, and `App::on_clipboard_change` keeps it fresh automatically (available on macOS,
-//! Windows, iOS, Android, and Linux/BSD while a clipboard watcher is active; unavailable on web).
+//! contents (available on macOS and Windows; unavailable on Linux and web).
 //! Selecting text in the field shows a floating formatting bar above the selection's line boxes;
 //! right-clicking the field or clicking the sample line prints the hit-tested UTF-8 byte offset.
 
@@ -556,7 +555,7 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
 }
 
 fn main() {
-    let app = rune::App::new(AppSpec::<State> {
+    rune::run(AppSpec::<State> {
         scenes: &[
             ("selected", |s| {
                 s.field = TextEdit::new("Rune copies bold, italic and coloured text.").rich();
@@ -568,16 +567,7 @@ fn main() {
             ("ime-option-as-alt", State::ime_option_as_alt_scene),
         ],
         ..AppSpec::new("Rich Clipboard", (560.0, 620.0), State::default, view)
-    })
-    .on_clipboard_change(|s, _| s.revision = clipboard::revision());
-    let handle = app.handle();
-    app.on_ready(move |_| {
-        handle.update(|s, tx| {
-            tx.instant();
-            s.revision = clipboard::revision();
-        });
-    })
-    .run();
+    });
 }
 
 #[cfg(test)]

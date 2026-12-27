@@ -11,15 +11,10 @@ use super::types::{MTLOrigin, MTLSize};
 
 impl MTLBlitCommandEncoder {
     /// Synchronizes a managed resource from GPU to CPU (macOS only).
-    ///
-    /// # Safety
-    ///
-    /// `resource` must use [`MTLStorageMode::Managed`](super::MTLStorageMode::Managed)
-    /// and belong to the same device as `self`, and encoding must still be active.
     #[cfg(target_os = "macos")]
     #[inline]
-    pub unsafe fn synchronize_resource(&self, resource: &MTLResource) {
-        // SAFETY: `self` and `resource` are valid; caller guarantees managed storage mode and active encoding.
+    pub fn synchronize_resource(&self, resource: &MTLResource) {
+        // SAFETY: `self` and `resource` are valid.
         unsafe {
             let (): () = msg_send![self.as_objc_ptr(), synchronizeResource: resource.as_ptr()];
         }
@@ -197,30 +192,18 @@ impl MTLBlitCommandEncoder {
     }
 
     /// Generates mipmaps for `texture`.
-    ///
-    /// # Safety
-    ///
-    /// `texture` must belong to the same device as `self`, have
-    /// `mipmap_level_count() > 1`, and use a color-renderable, filterable pixel
-    /// format; encoding must still be active.
     #[inline]
-    pub unsafe fn generate_mipmaps_for_texture(&self, texture: &MTLTexture) {
-        // SAFETY: `self` and `texture` are valid; caller guarantees mipmap preconditions and active encoding.
+    pub fn generate_mipmaps_for_texture(&self, texture: &MTLTexture) {
+        // SAFETY: `self` and `texture` are valid.
         unsafe {
             let (): () = msg_send![self.as_objc_ptr(), generateMipmapsForTexture: texture.as_ptr()];
         }
     }
 
     /// Fills `range` in `buffer` with constant byte `value`.
-    ///
-    /// # Safety
-    ///
-    /// `range.length` must be non-zero, `range.location + range.length` must not
-    /// overflow and must be `<= buffer.length()`, `buffer` must belong to the
-    /// same device as `self`, and encoding must still be active.
     #[inline]
-    pub unsafe fn fill_buffer(&self, buffer: &MTLBuffer, range: NSRange, value: u8) {
-        // SAFETY: `self` and `buffer` are valid; caller guarantees in-bounds non-empty `range` and active encoding.
+    pub fn fill_buffer(&self, buffer: &MTLBuffer, range: NSRange, value: u8) {
+        // SAFETY: `self` and `buffer` are valid.
         unsafe {
             let (): () = msg_send![
                 self.as_objc_ptr(),

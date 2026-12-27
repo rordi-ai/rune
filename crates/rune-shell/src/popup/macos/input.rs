@@ -183,8 +183,8 @@ fn decode_mods(flags: NSEventModifierFlags) -> Mods {
 }
 
 fn decode_wheel_phase(event: &NSEvent) -> (GesturePhase, bool) {
-    let p = event.phase().unwrap_or(NSEventPhase::None);
-    let m = event.momentum_phase().unwrap_or(NSEventPhase::None);
+    let p = event.phase();
+    let m = event.momentum_phase();
     let active = if p != NSEventPhase::None { p } else { m };
     if active.contains(NSEventPhase::Cancelled) {
         (GesturePhase::Ended, true)
@@ -288,9 +288,7 @@ fn handle_local_event(mailbox: &Rc<RefCell<MacPopupMailbox>>, event: &NSEvent) -
         | NSEventType::RightMouseUp
         | NSEventType::OtherMouseDown
         | NSEventType::OtherMouseUp => {
-            let Some((button, pressed)) = event
-                .button_number()
-                .and_then(|n| pointer_button_for_event(kind, n))
+            let Some((button, pressed)) = pointer_button_for_event(kind, event.button_number())
             else {
                 return false;
             };
@@ -365,9 +363,9 @@ fn handle_local_event(mailbox: &Rc<RefCell<MacPopupMailbox>>, event: &NSEvent) -
                 let mods = decode_mods(event.modifier_flags());
                 let (phase, cancelled) = decode_wheel_phase(event);
                 let wheel = macos_wheel_input(
-                    event.scrolling_delta_x().unwrap_or(0.0),
-                    event.scrolling_delta_y().unwrap_or(0.0),
-                    event.has_precise_scrolling_deltas().unwrap_or(false),
+                    event.scrolling_delta_x(),
+                    event.scrolling_delta_y(),
+                    event.has_precise_scrolling_deltas(),
                     mods,
                     phase,
                     cancelled,
@@ -384,16 +382,13 @@ fn handle_local_event(mailbox: &Rc<RefCell<MacPopupMailbox>>, event: &NSEvent) -
         }
 
         NSEventType::KeyDown | NSEventType::KeyUp => {
-            let Some(key_code) = event.key_code() else {
-                return false;
-            };
             let pressed = kind == NSEventType::KeyDown;
-            let repeat = pressed && event.is_a_repeat().unwrap_or(false);
+            let repeat = pressed && event.is_a_repeat();
             let mac_mods = decode_mac_flags(event.modifier_flags());
             let chars = event.characters().map(|s| s.to_string_utf8());
             let unmod = event.characters_ignoring_modifiers().map(|s| s.to_string_utf8());
             if let Some(routed) = mb.key_focus.route_key(MacKeyInput {
-                key_code,
+                key_code: event.key_code(),
                 mods: mac_mods,
                 characters: chars.as_deref(),
                 characters_ignoring_modifiers: unmod.as_deref(),

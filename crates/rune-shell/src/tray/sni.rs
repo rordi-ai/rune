@@ -330,16 +330,17 @@ impl Menu {
         if event != "clicked" || id <= ROOT {
             return;
         }
-        let (picked, token) = {
-            let mut model = self.model.lock().unwrap_or_else(|e| e.into_inner());
-            let Some(picked) = model.menu.action_id(id).map(str::to_owned) else {
-                return;
-            };
-            (picked, model.token.take())
+        let Some(picked) = self
+            .model
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .menu
+            .action_id(id)
+            .map(str::to_owned)
+        else {
+            return;
         };
-        super::with_menu_activation_token(token, || {
-            dispatch_event(&self.on_event, TrayEvent::Menu(picked));
-        });
+        dispatch_event(&self.on_event, TrayEvent::Menu(picked));
     }
 
     #[doc(hidden)] pub fn open_root(&self) -> bool {

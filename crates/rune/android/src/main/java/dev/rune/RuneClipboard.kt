@@ -37,11 +37,7 @@ class RuneClipboard private constructor(private val appContext: Context) {
         } catch (_: RuntimeException) {
             null
         }
-        val seenSeq = if (Build.VERSION.SDK_INT >= 24) {
-            desc?.extras?.getLong(EXTRA_SEQ, 0L) ?: 0L
-        } else {
-            0L
-        }
+        val seenSeq = desc?.extras?.getLong(EXTRA_SEQ, 0L) ?: 0L
         var nextRev: Long? = null
         synchronized(lock) {
             if (seenSeq != 0L && seenSeq == lastOwnSeq) {
@@ -103,9 +99,13 @@ class RuneClipboard private constructor(private val appContext: Context) {
         return try {
             if (Build.VERSION.SDK_INT >= 28) {
                 if (clipboard.hasPrimaryClip()) {
-                    markClearedOwn()
+                    synchronized(lock) {
+                        lastOwnSeq = 0L
+                        clearedOwn = true
+                    }
                     clipboard.clearPrimaryClip()
-                    notifyRevision(nextRevision())
+                    val next = synchronized(lock) { revisionCounter.incrementAndGet() }
+                    notifyRevision(next)
                 }
             } else {
                 val err = stampAndSet(ClipData.newPlainText("", ""), sensitive = false)
@@ -114,7 +114,7 @@ class RuneClipboard private constructor(private val appContext: Context) {
             RuneClipboardProvider.clear(appContext)
             null
         } catch (e: RuntimeException) {
-            resetClearedOwn()
+            synchronized(lock) { clearedOwn = false }
             e.message ?: e.javaClass.simpleName
         }
     }
@@ -206,47 +206,24 @@ class RuneClipboard private constructor(private val appContext: Context) {
             lastOwnSeq = seq
             clearedOwn = false
         }
-        if (Build.VERSION.SDK_INT >= 24) {
-            val extras = clip.description.extras ?: PersistableBundle()
-            extras.putLong(EXTRA_SEQ, seq)
-            if (sensitive) {
-                extras.putBoolean(EXTRA_IS_SENSITIVE, true)
-            }
-            clip.description.extras = extras
+        val extras = clip.description.extras ?: PersistableBundle()
+        extras.putLong(EXTRA_SEQ, seq)
+        if (sensitive) {
+            extras.putBoolean(EXTRA_IS_SENSITIVE, true)
         }
+        clip.description.extras = extras
         return try {
             clipboard.setPrimaryClip(clip)
-            notifyRevision(nextRevision())
+            val next = synchronized(lock) { revisionCounter.incrementAndGet() }
+            notifyRevision(next)
             null
         } catch (e: RuntimeException) {
-            resetOwnSeqIf(seq)
-            e.message ?: e.javaClass.simpleName
-        }
-    }
-
-    // Keep monitor enter/exit out of try/catch blocks so Android 5 (API 22) ART verification passes.
-    private fun markClearedOwn() {
-        synchronized(lock) {
-            lastOwnSeq = 0L
-            clearedOwn = true
-        }
-    }
-
-    private fun resetClearedOwn() {
-        synchronized(lock) {
-            clearedOwn = false
-        }
-    }
-
-    private fun nextRevision(): Long = synchronized(lock) {
-        revisionCounter.incrementAndGet()
-    }
-
-    private fun resetOwnSeqIf(seq: Long) {
-        synchronized(lock) {
-            if (lastOwnSeq == seq) {
-                lastOwnSeq = 0L
+            synchronized(lock) {
+                if (lastOwnSeq == seq) {
+                    lastOwnSeq = 0L
+                }
             }
+            e.message ?: e.javaClass.simpleName
         }
     }
 

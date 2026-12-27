@@ -24,7 +24,6 @@ impl AnimationStore {
             self.l_layer[range.clone()].fill(Layer::REST);
             self.l_more[range.clone()].fill(NONE);
             self.l_pending[range.clone()].fill(NONE);
-            self.l_pending_tail[range.clone()].fill(NONE);
             self.l_curve[range].fill(Curve::Instant);
             l0
         } else {
@@ -37,7 +36,6 @@ impl AnimationStore {
             self.l_layer.resize(end, Layer::REST);
             self.l_more.resize(end, NONE);
             self.l_pending.resize(end, NONE);
-            self.l_pending_tail.resize(end, NONE);
             self.l_curve.resize(end, Curve::Instant);
             l0 as u32
         };

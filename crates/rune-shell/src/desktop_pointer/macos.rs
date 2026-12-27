@@ -75,10 +75,10 @@ fn event_kind(ev: &NSEvent) -> Option<DesktopPointerKind> {
         NSEventType::RightMouseDown => Some(DesktopPointerKind::Down(PointerButton::Secondary)),
         NSEventType::RightMouseUp => Some(DesktopPointerKind::Up(PointerButton::Secondary)),
         NSEventType::OtherMouseDown => {
-            ev.button_number().map(|n| DesktopPointerKind::Down(super::macos_button(n)))
+            Some(DesktopPointerKind::Down(super::macos_button(ev.button_number())))
         }
         NSEventType::OtherMouseUp => {
-            ev.button_number().map(|n| DesktopPointerKind::Up(super::macos_button(n)))
+            Some(DesktopPointerKind::Up(super::macos_button(ev.button_number())))
         }
         _ => None,
     }

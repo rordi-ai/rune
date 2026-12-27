@@ -1,1 +1,0 @@
-- Web accessibility: focusing a control already present in the DOM mirror now points `<canvas aria-activedescendant>` directly at that mirror node (matched by stable path, with `<canvas aria-owns>` on the mirror root to preserve ancestor roles like `toolbar`, `tablist`, and `listbox`) instead of exposing a duplicate focus proxy that ignored clicks (#11431).

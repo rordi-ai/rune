@@ -87,8 +87,8 @@ fn twenty_background_home_return_trips_detach_and_reattach_cleanly() {
         assert_eq!(d, [Effect::DetachSurface], "trip {trip}: detach once");
         detaches += 1;
 
-        // Background wakes while paused/detached run a non-drawing background tick without drawing or scheduling frames.
-        assert_eq!(run(&mut s, Event::Wake), [Effect::BackgroundTick]);
+        // Background wakes while detached must not draw or schedule frames.
+        assert!(run(&mut s, Event::Wake).is_empty());
         assert!(run(&mut s, Event::Frame).is_empty());
 
         // User returns to the app: Resumed then SurfaceCreated (or reversed order on some OEMs).
@@ -437,9 +437,9 @@ fn choreographer_deduplicates_wakes_and_honors_animating_and_timers() {
     assert_eq!(run(&mut s, Event::Frame), [Effect::DrawFrame]);
     assert_eq!(run(&mut s, frame_done(false, Some(0.25))), [Effect::ScheduleWakeAfter(0.25)]);
 
-    // Pausing while a frame is scheduled cancels it, runs a background tick, and replays on resume.
+    // Pausing while a frame is scheduled cancels it and replays on resume.
     assert_eq!(run(&mut s, Event::Wake), [Effect::ScheduleFrame]);
-    assert_eq!(run(&mut s, Event::Paused), [Effect::CancelFrame, Effect::SetActive(false), Effect::BackgroundTick]);
+    assert_eq!(run(&mut s, Event::Paused), [Effect::CancelFrame, Effect::SetActive(false)]);
     assert_eq!(run(&mut s, Event::Resumed), [Effect::SetActive(true), Effect::ScheduleFrame]);
 }
 
@@ -570,7 +570,7 @@ fn ime_sync_enables_restarts_pauses_and_hides_keyboard() {
     assert_eq!(e, [Effect::SetIme { editor: Some(text), restart: true }]);
     assert_eq!(s.ime_editor, Some(text));
 
-    // Pausing finishes open composition, hides the keyboard, drops focus, and runs a background tick.
+    // Pausing finishes open composition, hides the keyboard, and drops focus.
     let e = run(&mut s, Event::Paused);
     assert_eq!(
         e,
@@ -578,7 +578,6 @@ fn ime_sync_enables_restarts_pauses_and_hides_keyboard() {
             Effect::FinishComposition,
             Effect::SetIme { editor: None, restart: true },
             Effect::SetActive(false),
-            Effect::BackgroundTick,
         ],
     );
     assert_eq!(s.ime_editor, None);
@@ -808,8 +807,8 @@ fn activity_lifecycle_deduplicates_visibility_and_focus_transitions() {
     assert_eq!(run(&mut s, Event::Frame), [Effect::DrawFrame]);
     assert!(run(&mut s, frame_done(false, None)).is_empty());
 
-    // Pause -> Resume (e.g. dialog / transient overlay) toggles focus, runs a background tick, and wakes a frame.
-    assert_eq!(run(&mut s, Event::Paused), [Effect::SetActive(false), Effect::BackgroundTick]);
+    // Pause -> Resume (e.g. dialog / transient overlay) toggles focus only and wakes a frame.
+    assert_eq!(run(&mut s, Event::Paused), [Effect::SetActive(false)]);
     assert!(run(&mut s, Event::Paused).is_empty(), "duplicate Paused is a no-op");
     assert!(s.started && !s.resumed);
     assert_eq!(run(&mut s, Event::Resumed), [Effect::SetActive(true), Effect::ScheduleFrame]);
@@ -817,9 +816,9 @@ fn activity_lifecycle_deduplicates_visibility_and_focus_transitions() {
     assert!(run(&mut s, frame_done(false, None)).is_empty());
 
     // Pause -> SurfaceDestroyed -> Stop -> Start -> Resume -> SurfaceCreated (Home round-trip).
-    assert_eq!(run(&mut s, Event::Paused), [Effect::SetActive(false), Effect::BackgroundTick]);
+    assert_eq!(run(&mut s, Event::Paused), [Effect::SetActive(false)]);
     assert_eq!(run(&mut s, Event::SurfaceDestroyed), [Effect::DetachSurface]);
-    assert_eq!(run(&mut s, Event::Stopped), [Effect::SetVisible(false), Effect::BackgroundTick]);
+    assert_eq!(run(&mut s, Event::Stopped), [Effect::SetVisible(false)]);
     assert!(run(&mut s, Event::Stopped).is_empty(), "duplicate Stopped is a no-op");
     assert!(!s.started && !s.resumed);
     assert_eq!(run(&mut s, Event::Started), [Effect::SetVisible(true)]);
@@ -841,18 +840,18 @@ fn split_screen_started_without_resumed_and_direct_stop_from_resumed() {
     assert!(!has(&created, Effect::ScheduleFrame));
     assert!(s.started && !s.resumed);
 
-    // Pausing an unfocused started pane emits nothing; stopping hides without spurious blur and runs a background tick.
+    // Pausing an unfocused started pane emits nothing; stopping hides without spurious blur.
     assert!(run(&mut s, Event::Paused).is_empty());
-    assert_eq!(run(&mut s, Event::Stopped), [Effect::SetVisible(false), Effect::BackgroundTick]);
+    assert_eq!(run(&mut s, Event::Stopped), [Effect::SetVisible(false)]);
 
     // Returning to split-screen unfocused pane shows again without focus; tapping pane resumes it.
     assert_eq!(run(&mut s, Event::Started), [Effect::SetVisible(true)]);
     assert_eq!(run(&mut s, Event::Resumed), [Effect::SetActive(true), Effect::ScheduleFrame]);
 
-    // Defensive: Stopped directly while resumed (host skipped onPause) cancels frame, blurs, hides, and runs one background tick.
+    // Defensive: Stopped directly while resumed (host skipped onPause) cancels frame, blurs, then hides.
     assert_eq!(
         run(&mut s, Event::Stopped),
-        [Effect::CancelFrame, Effect::SetActive(false), Effect::SetVisible(false), Effect::BackgroundTick],
+        [Effect::CancelFrame, Effect::SetActive(false), Effect::SetVisible(false)],
     );
     assert!(!s.started && !s.resumed);
 }

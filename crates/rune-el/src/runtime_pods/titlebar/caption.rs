@@ -65,8 +65,6 @@ const SYSTEM_BAR_LIGHT: Color = Color {
 /// Bottom hairline divider and title text alpha over the system headerbar.
 const SYSTEM_BAR_BORDER_ALPHA: f32 = 0.12;
 const SYSTEM_BAR_TITLE_ALPHA: f32 = 0.92;
-/// Inactive (backdrop) alpha for the system headerbar title and window controls, matching GNOME.
-const SYSTEM_BAR_UNFOCUSED_ALPHA: f32 = 0.50;
 const SYSTEM_BAR_TITLE_SIZE: f32 = 13.0;
 const SYSTEM_BAR_TITLE_WEIGHT: f32 = 600.0;
 const SYSTEM_BAR_TITLE_PAD: f32 = 12.0;
@@ -145,14 +143,7 @@ pub fn frame(
                 .any()
                 .then(|| edges(EDGES_KEY, zoom, caption.edges)),
         )
-        .children(shown.then(|| {
-            let button_symbol = if show_bar && !caption.focused {
-                symbol.alpha(symbol.a * SYSTEM_BAR_UNFOCUSED_ALPHA)
-            } else {
-                symbol
-            };
-            buttons::buttons(caption, button_symbol, scale, zoom)
-        }))
+        .children(shown.then(|| buttons::buttons(caption, symbol, scale, zoom)))
         .children((csd_radius > 0.0).then(|| csd_border(csd_radius, symbol, zoom)))
 }
 
@@ -308,14 +299,7 @@ pub fn system_headerbar(
                 SYSTEM_BAR_TITLE_SIZE / zoom,
                 SYSTEM_BAR_TITLE_WEIGHT,
             ))
-            .color(symbol.alpha(
-                symbol.a
-                    * if caption.focused {
-                        SYSTEM_BAR_TITLE_ALPHA
-                    } else {
-                        SYSTEM_BAR_UNFOCUSED_ALPHA
-                    },
-            ))
+            .color(symbol.alpha(symbol.a * SYSTEM_BAR_TITLE_ALPHA))
             .truncate()
             .a11y_hidden()
     });

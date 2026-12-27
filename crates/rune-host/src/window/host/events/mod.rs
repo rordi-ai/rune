@@ -133,9 +133,7 @@ impl Host {
             l.timer_frame.no_longer_quiet();
             l.loop_frame.touched();
             #[cfg(target_os = "windows")]
-            if let crate::window::win32::handover::SurfaceMode::HandingOver { done, readback, paused, since, .. } = &mut l.native.mode
-                && crate::window::win32::handover::waiting::should_pause_handover(true, false, false, done.is_some())
-            {
+            if let crate::window::win32::handover::SurfaceMode::HandingOver { done, readback, paused, since, .. } = &mut l.native.mode {
                 if !*paused { crate::marks::mark("gpu.window.paused"); }
                 (*done, *readback, *paused, *since) = (None, None, true, now);
             }

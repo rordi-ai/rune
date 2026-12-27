@@ -133,8 +133,6 @@ pub mod a11y {
         use std::fmt;
         #[path = "audit/tests.rs"]
         mod tests;
-        #[path = "audit/location_tests.rs"]
-        mod location_tests;
     }
     #[doc(hidden)]
     #[path = "."]

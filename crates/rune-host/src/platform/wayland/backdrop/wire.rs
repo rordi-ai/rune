@@ -13,7 +13,6 @@ use rune_wayland::Proxy;
 use rune_wayland::protocol::wl_region::WlRegion;
 use rune_wayland::protocol::wl_surface::WlSurface;
 use rune_wayland::ext::background_effect::v1::client::ext_background_effect_surface_v1::ExtBackgroundEffectSurfaceV1;
-#[cfg(feature = "kde-blur")]
 use rune_wayland::plasma::blur::client::org_kde_kwin_blur::OrgKdeKwinBlur;
 use winit::raw_window_handle::{RawDisplayHandle, RawWindowHandle};
 
@@ -25,7 +24,6 @@ struct RealBlurSeam<'a> {
     globals: &'a SharedGlobals,
     surface: &'a WlSurface,
     ext_surface: &'a mut Option<ExtBackgroundEffectSurfaceV1>,
-    #[cfg(feature = "kde-blur")]
     kde_blur: &'a mut Option<OrgKdeKwinBlur>,
 }
 
@@ -65,43 +63,30 @@ impl WaylandBlurSeam for RealBlurSeam<'_> {
     }
 
     fn kde_create(&mut self) -> bool {
-        #[cfg(feature = "kde-blur")]
-        {
-            let Some(blur) = self.globals.kde_create_blur(self.surface) else {
-                return false;
-            };
-            *self.kde_blur = Some(blur);
-            true
-        }
-        #[cfg(not(feature = "kde-blur"))]
-        {
-            false
-        }
+        let Some(blur) = self.globals.kde_create_blur(self.surface) else {
+            return false;
+        };
+        *self.kde_blur = Some(blur);
+        true
     }
 
     fn kde_set_region(&mut self, region: Option<&Self::Region>) {
-        #[cfg(feature = "kde-blur")]
         if let Some(blur) = self.kde_blur.as_ref() {
             blur.set_region(region);
         }
-        #[cfg(not(feature = "kde-blur"))]
-        let _ = region;
     }
 
     fn kde_commit(&mut self) {
-        #[cfg(feature = "kde-blur")]
         if let Some(blur) = self.kde_blur.as_ref() {
             blur.commit();
         }
     }
 
     fn kde_unset(&mut self) {
-        #[cfg(feature = "kde-blur")]
         self.globals.kde_unset_blur(self.surface);
     }
 
     fn kde_release(&mut self) {
-        #[cfg(feature = "kde-blur")]
         if let Some(blur) = self.kde_blur.take() {
             blur.release();
         }
@@ -118,7 +103,6 @@ impl WaylandBlurSeam for RealBlurSeam<'_> {
     globals: Arc<SharedGlobals>,
     surface: Option<WlSurface>,
     ext_surface: Option<ExtBackgroundEffectSurfaceV1>,
-    #[cfg(feature = "kde-blur")]
     kde_blur: Option<OrgKdeKwinBlur>,
     tracker: SurfaceBlurTracker,
     last_capability_gen: u64,
@@ -140,7 +124,6 @@ impl SurfaceBlur {
             globals,
             surface: Some(surface),
             ext_surface: None,
-            #[cfg(feature = "kde-blur")]
             kde_blur: None,
             tracker: SurfaceBlurTracker::default(),
             last_capability_gen,
@@ -171,7 +154,6 @@ impl SurfaceBlur {
             globals,
             surface: Some(surface),
             ext_surface: None,
-            #[cfg(feature = "kde-blur")]
             kde_blur: None,
             tracker: SurfaceBlurTracker::default(),
             last_capability_gen,
@@ -291,7 +273,6 @@ impl SurfaceBlur {
             globals: &self.globals,
             surface,
             ext_surface: &mut self.ext_surface,
-            #[cfg(feature = "kde-blur")]
             kde_blur: &mut self.kde_blur,
         };
         let outcome = if presenting_frame {
@@ -368,7 +349,6 @@ impl SurfaceBlur {
         if self.globals.is_dead() {
             std::mem::forget(surface);
             std::mem::forget(self.ext_surface.take());
-            #[cfg(feature = "kde-blur")]
             std::mem::forget(self.kde_blur.take());
             return;
         }
@@ -376,7 +356,6 @@ impl SurfaceBlur {
             globals: &self.globals,
             surface: &surface,
             ext_surface: &mut self.ext_surface,
-            #[cfg(feature = "kde-blur")]
             kde_blur: &mut self.kde_blur,
         };
         let mut flushed = self.tracker.close(&mut seam);
@@ -384,7 +363,6 @@ impl SurfaceBlur {
             effect.destroy();
             flushed = true;
         }
-        #[cfg(feature = "kde-blur")]
         if let Some(blur) = self.kde_blur.take() {
             blur.release();
             flushed = true;

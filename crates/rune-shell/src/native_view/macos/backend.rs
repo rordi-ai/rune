@@ -32,7 +32,6 @@ use super::views::{
     alive: Cell<bool>,
     #[doc(hidden)] pub clip: Option<Retained<NSView>>,
     hit_enabled: Rc<Cell<bool>>,
-    passes_scroll: Rc<Cell<bool>>,
     mask: Rc<RefCell<ClipMask>>,
     before: Option<Retained<NSView>>,
     container: Option<Retained<NSView>>,
@@ -44,13 +43,11 @@ impl Backend {
     #[doc(hidden)] pub fn new(id: NativeViewId) -> Self {
         let inbox = Rc::new(RefCell::new(None));
         let hit_enabled = Rc::new(Cell::new(true));
-        let passes_scroll = Rc::new(Cell::new(false));
         let mask = Rc::new(RefCell::new(ClipMask::default()));
-        let empty = |inbox, hit_enabled, passes_scroll, mask| Self {
+        let empty = |inbox, hit_enabled, mask| Self {
             alive: Cell::new(false),
             clip: None,
             hit_enabled,
-            passes_scroll,
             mask,
             before: None,
             container: None,
@@ -58,22 +55,21 @@ impl Backend {
             inbox,
         };
         if !NSThread::is_main_thread() {
-            return empty(inbox, hit_enabled, passes_scroll, mask);
+            return empty(inbox, hit_enabled, mask);
         }
         let zero = cg_rect([0.0; 4]);
         let Some(container) = alloc_container(zero) else {
-            return empty(inbox, hit_enabled, passes_scroll, mask);
+            return empty(inbox, hit_enabled, mask);
         };
         let Some(clip) = alloc_clip(
             ClipIvars {
                 hit_enabled: Rc::clone(&hit_enabled),
-                passes_scroll: Rc::clone(&passes_scroll),
                 container: ObjcWeak::from_retained(&container),
                 mask: Rc::clone(&mask),
             },
             zero,
         ) else {
-            return empty(inbox, hit_enabled, passes_scroll, mask);
+            return empty(inbox, hit_enabled, mask);
         };
         let Some(before) = alloc_tab_stop(
             TabStopIvars {
@@ -84,7 +80,7 @@ impl Backend {
             },
             zero,
         ) else {
-            return empty(inbox, hit_enabled, passes_scroll, mask);
+            return empty(inbox, hit_enabled, mask);
         };
         let Some(after) = alloc_tab_stop(
             TabStopIvars {
@@ -95,7 +91,7 @@ impl Backend {
             },
             zero,
         ) else {
-            return empty(inbox, hit_enabled, passes_scroll, mask);
+            return empty(inbox, hit_enabled, mask);
         };
         clip.set_wants_layer(true);
         clip.set_hidden(true);
@@ -118,18 +114,12 @@ impl Backend {
             alive: Cell::new(true),
             clip: Some(clip),
             hit_enabled,
-            passes_scroll,
             mask,
             before: Some(before),
             container: Some(container),
             after: Some(after),
             inbox,
         }
-    }
-
-    #[inline]
-    #[doc(hidden)] pub fn set_passes_scroll(&self, passes_scroll: bool) {
-        self.passes_scroll.set(passes_scroll);
     }
 
     #[doc(hidden)] pub fn set_inbox(&self, inbox: Weak<FocusInbox>) {

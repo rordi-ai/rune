@@ -1,1 +1,0 @@
-- Runtime: scope single-line `live_text_reflow` updates to auto-height `w_full()` (or fixed-width) non-wrapping horizontal flex rows inside definite-width flex columns, falling back to full-root layout only if the solved row border box changes (#11791).

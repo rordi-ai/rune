@@ -655,10 +655,9 @@ fn wayland_layer_shell_finger_scroll_coasts_and_bounces_end_to_end() {
         }
     };
 
-    // Three Wayland finger frames scrolling down (positive Wayland axis = down -> 48 pt/frame).
-    let axis_step = 48.0 / ls_pointer::FINGER_POINTS_PER_AXIS_UNIT;
+    // Three Wayland finger frames scrolling down (positive Wayland axis = down -> 4.0 * 12 = 48 pt/frame).
     for _ in 0..3 {
-        send_frame(&mut rt, &mut ls, Some(axis_step), false);
+        send_frame(&mut rt, &mut ls, Some(4.0), false);
         rt.frame(DT);
     }
     assert!((scroll_offset(&rt, "list").0 - 144.0).abs() < 1e-2);

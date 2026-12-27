@@ -601,10 +601,14 @@ impl LayoutStore {
 
     pub(super) fn compact_children_arena(&mut self) {
         let live_cap = self.curr_children.len().saturating_sub(self.dead_children);
-        let mut next = core::mem::take(&mut self.child_scratch);
-        next.clear();
-        next.reserve(live_cap);
-        let Self { meta, curr_children, dense_by_key, sparse_by_key, .. } = self;
+        let mut next = Vec::with_capacity(live_cap);
+        let Self {
+            meta,
+            curr_children,
+            dense_by_key,
+            sparse_by_key,
+            ..
+        } = self;
         let mut copy_slot = |s: u32| {
             let idx = s as usize;
             let len = meta[idx].child_len() as usize;
@@ -631,11 +635,7 @@ impl LayoutStore {
         for &s in sparse_by_key.values() {
             copy_slot(s);
         }
-        self.child_scratch = core::mem::replace(&mut self.curr_children, next);
-        self.child_scratch.clear();
-        if self.child_scratch.capacity() > live_cap.saturating_mul(4).max(256) {
-            self.child_scratch.shrink_to(live_cap.saturating_mul(2).max(64));
-        }
+        self.curr_children = next;
         self.clear_cull_column_caches();
         for free in &mut self.child_free {
             free.clear();

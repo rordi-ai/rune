@@ -1,1 +1,0 @@
-- Motion: reject `from == to` and descendant `to` targets in `Scene::match_geometry` (and its offset/scaled/mid-flight siblings) and guard `finish_match` against dead target slots after `remove(from)`, preventing orphaned `AnimationStore` tracks and `PresenceSlab` / `HotTrackSlab` leaks under Reduce Motion and immediate target destruction in normal mode (#12284).

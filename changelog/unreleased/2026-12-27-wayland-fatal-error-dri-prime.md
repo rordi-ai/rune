@@ -1,1 +1,0 @@
-- Linux Wayland & Vulkan (`rune-window`, `rune-host`): propagate fatal Wayland `flush`, `dispatch_pending`, and latched protocol errors from `WaylandEventLoop` instead of spinning at 100% CPU when `prepare_read` returns `None`, and include `DRI_PRIME` in `OVERRIDE_ENV_VARS` so direct driver loading does not bypass it.

@@ -64,7 +64,7 @@ extern "C-unwind" fn tp_handle_continuous_scroll(
         }
     }));
     if caught.is_err() {
-        rune_core::eprintln_lossy!("rune: RuneIosTrackpadTarget handleContinuousScroll: panicked");
+        eprintln!("rune: RuneIosTrackpadTarget handleContinuousScroll: panicked");
     }
 }
 
@@ -80,7 +80,7 @@ extern "C-unwind" fn tp_handle_discrete_scroll(
         }
     }));
     if caught.is_err() {
-        rune_core::eprintln_lossy!("rune: RuneIosTrackpadTarget handleDiscreteScroll: panicked");
+        eprintln!("rune: RuneIosTrackpadTarget handleDiscreteScroll: panicked");
     }
 }
 
@@ -96,7 +96,7 @@ extern "C-unwind" fn tp_handle_pinch(
         }
     }));
     if caught.is_err() {
-        rune_core::eprintln_lossy!("rune: RuneIosTrackpadTarget handlePinch: panicked");
+        eprintln!("rune: RuneIosTrackpadTarget handlePinch: panicked");
     }
 }
 
@@ -112,7 +112,7 @@ extern "C-unwind" fn tp_handle_rotate(
         }
     }));
     if caught.is_err() {
-        rune_core::eprintln_lossy!("rune: RuneIosTrackpadTarget handleRotate: panicked");
+        eprintln!("rune: RuneIosTrackpadTarget handleRotate: panicked");
     }
 }
 
@@ -327,7 +327,7 @@ extern "C-unwind" fn gr_should_receive_event(
         objc_bool(trackpad::should_receive_event_type(state.kind, event_type))
     }))
     .unwrap_or_else(|_| {
-        rune_core::eprintln_lossy!("rune: RuneIosTrackpadDelegate shouldReceiveEvent: panicked");
+        eprintln!("rune: RuneIosTrackpadDelegate shouldReceiveEvent: panicked");
         NO
     })
 }
@@ -356,7 +356,7 @@ extern "C-unwind" fn gr_dealloc(this: *mut AnyObject, _cmd: Sel) {
         }
     }));
     if state_caught.is_err() {
-        rune_core::eprintln_lossy!("rune: RuneIosTrackpadDelegate dealloc state drop panicked");
+        eprintln!("rune: RuneIosTrackpadDelegate dealloc state drop panicked");
     }
     let super_caught = catch_unwind(AssertUnwindSafe(|| {
         // SAFETY: `dealloc` finishes with superclass teardown.
@@ -365,7 +365,7 @@ extern "C-unwind" fn gr_dealloc(this: *mut AnyObject, _cmd: Sel) {
         }
     }));
     if super_caught.is_err() {
-        rune_core::eprintln_lossy!("rune: RuneIosTrackpadDelegate super dealloc panicked");
+        eprintln!("rune: RuneIosTrackpadDelegate super dealloc panicked");
     }
 }
 

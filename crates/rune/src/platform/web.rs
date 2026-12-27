@@ -606,7 +606,7 @@ impl Running {
 
 impl Browser {
     fn end(&self, event_loop: &ActiveEventLoop) {
-        if let Ok(mut running) = self.running.try_borrow_mut() && let Some(r) = &mut *running {
+        if let Some(r) = &mut *self.running.borrow_mut() {
             r.app.cancel_frame_captures(crate::CaptureError::WindowClosed);
             r.app.cancel_after_presented();
         }
@@ -657,7 +657,7 @@ impl Browser {
     /// drawing skips), flushes requests and clipboard, and exits if a handler asked to quit.
     fn covered_wake(&mut self, event_loop: &ActiveEventLoop) {
         let Some(window) = self.window.as_ref() else { return };
-        let should_end = if let Ok(mut running) = self.running.try_borrow_mut() && let Some(r) = &mut *running {
+        let should_end = if let Some(r) = &mut *self.running.borrow_mut() {
             let _island = r.panic_target.enter();
             let _phase = panic_hook::enter_phase(crate::PanicPhase::Poll);
             r.app.covered_wake();

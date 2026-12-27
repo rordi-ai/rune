@@ -16,7 +16,7 @@ release-gauges = []
 alloc-sites = []
 
 [target.'cfg(unix)'.dependencies]
-libc = { workspace = true, features = ["std"] }
+libc = { workspace = true }
 
 [dev-dependencies]
 rune-json = { workspace = true }

@@ -456,10 +456,9 @@ impl ProducerFence {
         if handle.is_null() || handle.addr() == (-1_isize) as usize {
             return Err("invalid D3D12 shared fence handle".into());
         }
-        // SAFETY: caller transfers unique ownership of a valid non-null, non-invalid Win32 handle;
-        // construction below is infallible so `handle` is never closed on `Err`.
+        // SAFETY: caller transfers unique ownership of a valid non-null, non-invalid Win32 handle.
         let owned = unsafe { std::os::windows::io::OwnedHandle::from_raw_handle(handle) };
-        Ok(Self(FenceInner::Win(WinFence::from_arc_handle(Arc::new(owned), value))))
+        Self::from_d3d12_handle(owned, value)
     }
 
     /// Configures whether Rune waits on the GPU ([`FenceWaitMode::GpuOrDefer`], default) or waits

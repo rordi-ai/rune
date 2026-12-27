@@ -1,1 +1,0 @@
-- `rune-toml`: lazily attach a `BTreeMap` key index to parsed tables exceeding 32 entries so `Arena::table_get` runs in `O(log N)` worst-case time while preserving `no_std` and insertion order.

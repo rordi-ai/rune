@@ -32,7 +32,7 @@ pub enum LineBreakStrictness { #[default] Normal, Loose, Strict, Anywhere }
 
 /// CSS `word-break` mode.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub enum WordBreakMode { #[default] Normal, BreakAll, KeepAll, KeepHangul }
+pub enum WordBreakMode { #[default] Normal, BreakAll, KeepAll }
 
 /// Line-breaking configuration for [`Analyzer::analyze`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -236,7 +236,7 @@ impl Analyzer {
             return;
         }
         const EXT_PUNCT_VIRTUAL_MASK: u128 = PUNCT_VIRTUAL_MASK & !(((1_u128 << UI_PUNCT_COUNT) - 1) << punct_tok(0));
-        let can_fast_wrap = !mode.no_wrap && !super::break_table::unicode_line_breaks()
+        let can_fast_wrap = !mode.no_wrap
             && line_break.strictness != LineBreakStrictness::Anywhere
             && line_break.word_break == WordBreakMode::Normal;
         let compact = can_fast_wrap && hint.is_some_and(|h| h.compact) && (mode.byte_order_ltr || base_direction != BaseDirection::Rtl);
@@ -304,7 +304,7 @@ impl Analyzer {
         let win_is_plain_ascii = is_plain_ascii_bytes(win_text.as_bytes());
         if mode.no_wrap {
             self.analyze_no_wrap(win_text, base_direction, mode.byte_order_ltr, None, out);
-        } else if win_is_plain_ascii && !super::break_table::unicode_line_breaks()
+        } else if win_is_plain_ascii
             && line_break.strictness != LineBreakStrictness::Anywhere
             && line_break.word_break == WordBreakMode::Normal
         {
@@ -445,7 +445,7 @@ impl Analyzer {
             } else if line_break.strictness == LineBreakStrictness::Anywhere {
                 is_g
             } else if let Some(prev) = p_ch {
-                if super::break_table::unicode_line_breaks() { rule_lb } else { chromium_break_override(pp_ch, prev, ch).unwrap_or(rule_lb) }
+                chromium_break_override(pp_ch, prev, ch).unwrap_or(rule_lb)
             } else {
                 false
             };
@@ -797,7 +797,6 @@ const fn line_break_options(cfg: LineBreakConfig) -> LineBreakOptions {
         word_option: match cfg.word_break {
             WordBreakMode::BreakAll => RuWordOption::BreakAll,
             WordBreakMode::KeepAll => RuWordOption::KeepAll,
-            WordBreakMode::KeepHangul => RuWordOption::KeepHangul,
             WordBreakMode::Normal => RuWordOption::Normal,
         },
         ja_zh: cfg.is_cj,

@@ -134,6 +134,7 @@ pub(super) fn drive(shared: &Arc<Shared>) {
     native.reconcile(shared, &mut c, now, true);
     match native.phase {
         Phase::Buffering { at, .. } => {
+            native.shown = Some(at);
             native.event(shared, &c, Event::Shown { pts: at, target: now, lead: 0.0, rate: f64::from(c.rate) });
         }
         Phase::Playing { clock } => {
@@ -310,15 +311,7 @@ impl Native {
                 News::Parked => {
                     self.pipe = None;
                     // Let go while it waited for a seek's picture: it opens again at the seek.
-                    let at = if shared.kind == Kind::Audio {
-                        machine::audio_paused_clip_time(
-                            self.held(shared.kind, target),
-                            c.duration,
-                            c.looping,
-                        )
-                    } else {
-                        self.shown.unwrap_or_else(|| self.at())
-                    };
+                    let at = self.shown.unwrap_or_else(|| self.at());
                     self.event(shared, c, Event::Released { at });
                 }
             }
@@ -333,7 +326,7 @@ impl Native {
         {
             self.event(shared, c, Event::Synced { clock: heard });
         }
-        let lead = machine::play_lead(shared.kind, vsync::period().as_secs_f64() / 2.0);
+        let lead = vsync::period().as_secs_f64() / 2.0;
         match c.pending.take() {
             Some(Pending::Seek(seek)) => {
                 self.event(shared, c, Event::Seek { to: seek.at, exact: seek.exact });
@@ -345,7 +338,7 @@ impl Native {
                     let base = if self.phase.is_seeking() {
                         clip_time(c, self.at())
                     } else if was_playing {
-                        clip_time(c, self.held(shared.kind, target))
+                        clip_time(c, self.held())
                     } else {
                         self.presented_clip_time(c).unwrap_or(c.time)
                     };
@@ -354,15 +347,15 @@ impl Native {
                         c.time = to;
                         self.event(shared, c, Event::Step { to });
                     } else if was_playing {
-                        let at = self.held(shared.kind, target);
+                        let at = self.held();
                         self.event(shared, c, Event::Pause { at });
-                        self.sync_paused_time(shared.kind, c);
+                        self.sync_paused_layer_time(c);
                     }
                 } else {
                     // Clip has not opened yet: keep the step until News::Opened delivers Meta.
                     c.pending = Some(Pending::Step(frames));
                     if was_playing {
-                        let at = self.held(shared.kind, target);
+                        let at = self.held();
                         self.event(shared, c, Event::Pause { at });
                     }
                 }
@@ -374,13 +367,13 @@ impl Native {
             let event = if self.playing {
                 Event::Play { target, lead, rate: f64::from(c.rate) }
             } else {
-                Event::Pause { at: self.held(shared.kind, target) }
+                Event::Pause { at: self.held() }
             };
             self.event(shared, c, event);
-            // Paused without a surface frame updating `c.time` (video on its layer, or audio):
-            // mirror the paused position onto the handle here. A layered video's surface gets its
-            // picture when the window draws the clip again (`show`).
-            self.sync_paused_time(shared.kind, c);
+            // Paused where the layer stood: no frame put that picture on the surface, which
+            // sets the handle's time, so it's set here. The surface gets the picture when the
+            // window draws the clip again (`show`).
+            self.sync_paused_layer_time(c);
         }
         if c.rate != self.rate {
             self.rate = c.rate;
@@ -412,11 +405,8 @@ impl Native {
         }
     }
 
-    fn sync_paused_time(&self, kind: Kind, c: &mut Control) {
-        let Phase::Paused { at } = self.phase else { return };
-        if kind == Kind::Audio {
-            c.time = machine::audio_paused_clip_time(at, c.duration, c.looping);
-        } else if self.screen != Screen::Surface {
+    fn sync_paused_layer_time(&self, c: &mut Control) {
+        if let (Phase::Paused { at }, true) = (self.phase, self.screen != Screen::Surface) {
             let clamped = clip_time(c, at);
             c.time = clamped;
             c.presented = Some(clamped);
@@ -468,23 +458,26 @@ impl Native {
         left
     }
 
-    /// Where a pause holds: for video, at the picture on screen; for audio, at the playback
-    /// clock's current position. While the layer shows video pictures, and until the surface has
-    /// one again, that is the decoder's to say, so the clock stops first: the decoder presents a
-    /// picture only under the inbox lock and with the clock running, so nothing is presented after
-    /// its answer.
-    fn held(&mut self, kind: Kind, target: Instant) -> f64 {
-        if kind == Kind::Video && self.screen != Screen::Surface {
+    /// Where a pause holds: at the picture on screen. While the layer shows the pictures, and
+    /// until the surface has one again, that is the decoder's to say, so the clock stops first:
+    /// the decoder presents a picture only under the inbox lock and with the clock running, so
+    /// nothing is presented after its answer.
+    fn held(&mut self) -> f64 {
+        if self.screen != Screen::Surface {
             self.clock.set(None);
             let presented = self.presented();
             self.follow_layer(presented);
         }
-        self.phase.held_at(kind, self.shown, self.clock.get(), target)
+        self.shown.unwrap_or_else(|| self.at())
     }
 
     /// The phase's time, for a pause before any picture showed.
     fn at(&self) -> f64 {
-        self.phase.at()
+        match self.phase {
+            Phase::Idle { at, .. } | Phase::Opening { at, .. } | Phase::Buffering { at, .. } | Phase::Paused { at } | Phase::Ended { at } => at,
+            Phase::Playing { clock } => clock.pos,
+            Phase::Failed => 0.0,
+        }
     }
 
     /// Puts the picture for `target` on the surface and notes where playback stands.

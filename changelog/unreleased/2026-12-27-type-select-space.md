@@ -1,1 +1,0 @@
-- Typing a space while a type-to-select prefix is active in a `Select`, menu, or list now appends the space to the search prefix instead of pressing the highlighted option; once the prefix times out, Space still activates the focused item. Fixes #12053.

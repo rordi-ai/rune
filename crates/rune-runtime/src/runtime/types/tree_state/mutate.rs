@@ -1012,9 +1012,8 @@ impl TreeState {
             let _ = self.parked_exiting_backup.remove(&slot);
         } else {
             self.slots[slot] = Node::tombstone();
-            if slot < self.topo.len() && self.topo[slot] != SlotTopo::EMPTY {
+            if slot < self.topo.len() {
                 self.topo[slot] = SlotTopo::EMPTY;
-                self.parked_topo_gen = self.parked_topo_gen.wrapping_add(1);
             }
         }
     }

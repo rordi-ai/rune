@@ -1,1 +1,0 @@
-- Preserve the menu bar's saved return-focus target across window deactivation and `PhysicalInput::FocusLost` so pressing Escape after switching back restores focus to the previously focused control (#11685).

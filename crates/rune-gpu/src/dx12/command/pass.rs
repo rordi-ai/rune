@@ -186,6 +186,23 @@ pub(crate) fn validate_query_resolve(
     Ok(count)
 }
 
+fn validate_indirect_range(buffer: &Dx12Buffer, offset: u64, stride: u32) -> Result<(), Dx12Error> {
+    if offset % 4 != 0 {
+        return Err(Dx12Error::InvalidArgument(
+            "indirect buffer offset must be 4-byte aligned".into(),
+        ));
+    }
+    if offset
+        .checked_add(u64::from(stride))
+        .is_none_or(|end| end > buffer.size())
+    {
+        return Err(Dx12Error::InvalidArgument(
+            "indirect arguments exceed buffer size".into(),
+        ));
+    }
+    Ok(())
+}
+
 struct Dx12GraphicsSink<'a> {
     encoder: EncoderRecorder<'a>,
 }
@@ -450,9 +467,7 @@ impl<'a> Dx12RenderPass<'a> {
     }
 
     pub fn set_vertex_buffer(&mut self, slot: u32, buffer: &Dx12Buffer, offset: u64, size: u64) {
-        let (gpu_va, size_u32) = match buffer
-            .check_device(&self.encoder.device.sync, "vertex")
-            .and_then(|()| validate_vertex_usage(buffer.usage()))
+        let (gpu_va, size_u32) = match validate_vertex_usage(buffer.usage())
             .and_then(|()| validate_vertex_slice(buffer.gpu_va, buffer.size(), offset, size))
         {
             Ok(v) => v,
@@ -479,16 +494,14 @@ impl<'a> Dx12RenderPass<'a> {
         size: u64,
     ) {
         self.encoder.graphics_state.clear_index_buffer();
-        let (gpu_va, size_u32) = match buffer
-            .check_pass_input(&self.encoder.device.sync, types::BufferUsages::INDEX, "index", "INDEX")
-            .and_then(|()| validate_index_slice(buffer.gpu_va, buffer.size(), format, offset, size))
-        {
-            Ok(v) => v,
-            Err(err) => {
-                report_pass_error(&self.encoder.device.error_hub, &err);
-                return;
-            }
-        };
+        let (gpu_va, size_u32) =
+            match validate_index_slice(buffer.gpu_va, buffer.size(), format, offset, size) {
+                Ok(v) => v,
+                Err(err) => {
+                    report_pass_error(&self.encoder.device.error_hub, &err);
+                    return;
+                }
+            };
         self.encoder
             .queue_buffer_transition(buffer, D3D12_RESOURCE_STATE_INDEX_BUFFER);
         self.encoder.flush_pending_barriers();
@@ -508,14 +521,15 @@ impl<'a> Dx12RenderPass<'a> {
     }
 
     pub fn set_viewport(&mut self, x: f32, y: f32, w: f32, h: f32, min_depth: f32, max_depth: f32) {
-        let vp = match super::validate::validate_viewport(x, y, w, h, min_depth, max_depth) {
-            Ok(vp) => vp,
-            Err(err) => {
-                report_pass_error(&self.encoder.device.error_hub, &err);
-                return;
-            }
+        let vp = D3D12_VIEWPORT {
+            TopLeftX: x,
+            TopLeftY: y,
+            Width: w,
+            Height: h,
+            MinDepth: min_depth,
+            MaxDepth: max_depth,
         };
-        // SAFETY: `vp` was validated as finite and within D3D12 viewport and depth bounds.
+        // SAFETY: setting viewport on open command list.
         unsafe { self.list().RSSetViewports(&[vp]) };
     }
 
@@ -576,7 +590,7 @@ impl<'a> Dx12RenderPass<'a> {
     }
 
     pub fn draw_indirect(&mut self, buffer: &Dx12Buffer, offset: u64) -> Result<(), Dx12Error> {
-        super::validate::validate_indirect_buffer(buffer, &self.encoder.device.sync, offset, CommandSignatures::DRAW_STRIDE)?;
+        validate_indirect_range(buffer, offset, CommandSignatures::DRAW_STRIDE)?;
         self.flush_before_draw([0, 0, 0])?;
         self.encoder
             .queue_buffer_transition(buffer, D3D12_RESOURCE_STATE_INDIRECT_ARGUMENT);
@@ -594,7 +608,7 @@ impl<'a> Dx12RenderPass<'a> {
         buffer: &Dx12Buffer,
         offset: u64,
     ) -> Result<(), Dx12Error> {
-        super::validate::validate_indirect_buffer(buffer, &self.encoder.device.sync, offset, CommandSignatures::DRAW_INDEXED_STRIDE)?;
+        validate_indirect_range(buffer, offset, CommandSignatures::DRAW_INDEXED_STRIDE)?;
         self.encoder.graphics_state.validate_index_buffer()?;
         self.flush_before_draw([0, 0, 0])?;
         self.encoder
@@ -750,7 +764,7 @@ impl<'a> Dx12ComputePass<'a> {
         buffer: &Dx12Buffer,
         offset: u64,
     ) -> Result<(), Dx12Error> {
-        super::validate::validate_indirect_buffer(buffer, &self.encoder.device.sync, offset, CommandSignatures::DISPATCH_STRIDE)?;
+        validate_indirect_range(buffer, offset, CommandSignatures::DISPATCH_STRIDE)?;
         self.encoder.compute_state.validate_ready()?;
         self.emit_inter_dispatch_uav_barriers();
         self.flush_before_dispatch([0, 0, 0])?;

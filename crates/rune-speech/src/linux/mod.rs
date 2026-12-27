@@ -168,7 +168,6 @@ mod client {
     pub(crate) struct LinuxBackend {
         sink: SpeechSink,
         voices: Arc<Mutex<Arc<[SpeechVoice]>>>,
-        voices_loaded: AtomicBool,
         conn: Arc<Mutex<ConnSlot>>,
         spawn_attempted: AtomicBool,
         endpoint_override: Option<SsipEndpoint>,
@@ -178,7 +177,7 @@ mod client {
     impl LinuxBackend {
         pub(crate) fn new(sink: SpeechSink) -> Arc<Self> {
             Arc::new(Self {
-                sink, voices: Arc::new(Mutex::new(Arc::from([]))), voices_loaded: AtomicBool::new(false), conn: Arc::new(Mutex::new(ConnSlot::default())),
+                sink, voices: Arc::new(Mutex::new(Arc::from([]))), conn: Arc::new(Mutex::new(ConnSlot::default())),
                 spawn_attempted: AtomicBool::new(false), endpoint_override: None, reply_timeout: REPLY_TIMEOUT,
             })
         }
@@ -196,7 +195,7 @@ mod client {
         #[cfg(test)]
         pub(super) fn with_endpoint_and_timeout_arc(endpoint: SsipEndpoint, reply_timeout: Duration, sink: SpeechSink) -> Arc<Self> {
             Arc::new(Self {
-                sink, voices: Arc::new(Mutex::new(Arc::from([]))), voices_loaded: AtomicBool::new(false), conn: Arc::new(Mutex::new(ConnSlot::default())),
+                sink, voices: Arc::new(Mutex::new(Arc::from([]))), conn: Arc::new(Mutex::new(ConnSlot::default())),
                 spawn_attempted: AtomicBool::new(true), endpoint_override: Some(endpoint), reply_timeout,
             })
         }
@@ -291,7 +290,6 @@ mod client {
                     };
                     join_all(retired);
                     if let Some(dead) = obsolete { teardown_connection(dead); }
-                    self.voices_loaded.store(true, Ordering::Release);
                     Ok(())
                 }
                 Ok(Err(err)) => {
@@ -357,11 +355,8 @@ mod client {
 
         fn voices(&self) -> Arc<[SpeechVoice]> {
             let _ok = self.ensure_connected().is_ok();
-            self.voices_loaded.store(true, Ordering::Release);
             self.voices.lock().unwrap_or_else(|e| e.into_inner()).clone()
         }
-
-        fn voices_loaded(&self) -> bool { self.voices_loaded.load(Ordering::Acquire) }
 
         fn refresh_voices(&self) {
             let _ok = self.send_cmd(Cmd::RefreshVoices).is_ok();

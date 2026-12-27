@@ -1,1 +1,0 @@
-- macOS/iOS: looping `Player` clips now use `AVQueuePlayer` and `AVPlayerLooper` with a dedicated `AVPlayerItemVideoOutput` per replica so playback crosses loop seams without pausing and seeking back to zero.

@@ -14,9 +14,7 @@ use crate::script::{Inner, LogLevel};
 use crate::ui::props;
 use crate::ui::rows::Spec;
 use crate::ui::view::{mix_salt, mix_version, prefixed_key};
-use crate::ui::{
-    Callback, Event, StagedScrollKind, attach, take_placed_scrolls, with_frame, with_memo_scope,
-};
+use crate::ui::{Callback, Event, attach, with_frame};
 use crate::vm::{Vm, export_fn_in_ctx};
 use crate::{ErrorKind, ScriptError};
 
@@ -145,61 +143,13 @@ impl Inner {
         Ok(vm)
     }
 
-    pub(crate) fn should_scroll_to(&self, track_key: &str, idx: usize) -> bool {
-        self.scroll.borrow().should_scroll_to(track_key, idx)
-    }
-
-    pub(crate) fn has_scroll_to(&self, track_key: &str) -> bool {
-        self.scroll.borrow().has_scroll_to(track_key)
-    }
-
-    pub(crate) fn alloc_scroll_to_id(&self) -> u64 {
-        self.scroll.borrow_mut().alloc_scroll_to_id()
-    }
-
-    fn commit_scroll_ops(&self, surface: &Rc<str>, ops: Vec<StagedScrollKind>) {
-        if ops.is_empty() {
-            return;
-        }
-        let mut queued = false;
-        {
-            let mut scroll = self.scroll.borrow_mut();
-            for op in ops {
-                match op {
-                    StagedScrollKind::Queue { id, track_key, list_key, row_key, idx, inline } => {
-                        scroll.queue_scroll_to(id, Rc::clone(surface), track_key, list_key, row_key, idx, inline);
-                        queued = true;
-                    }
-                    StagedScrollKind::Clear { track_key } => {
-                        scroll.clear_scroll_to(&track_key);
-                    }
-                }
-            }
-        }
-        if queued {
-            self.shared.mark();
-            self.shared.wake();
-        }
-    }
-
-    pub(crate) fn rekey_scroll_to(&self, id: u64, new_key: &str) {
-        self.scroll.borrow_mut().rekey_scroll_to(id, new_key);
-    }
-
-    pub(crate) fn rekey_root(&self, (el, scroll_target): (El, Option<u64>), new_key: &str) -> El {
-        if let Some(id) = scroll_target {
-            self.rekey_scroll_to(id, new_key);
-        }
-        el.key(new_key)
-    }
-
     pub(super) fn render_fn_memo(
         &self,
         id: &str,
         version: u64,
         dark: bool,
         f: &JsFn,
-        run: impl FnOnce(&Self, Rc<str>) -> Result<Option<(El, Option<u64>)>, ScriptError>,
+        run: impl FnOnce(&Self, Rc<str>) -> Result<Option<El>, ScriptError>,
     ) -> Result<Option<El>, ScriptError> {
         self.dark.set(dark);
         self.check_render_fn_ready(f)?;
@@ -218,9 +168,9 @@ impl Inner {
         let mut outcome = Outcome::Hit;
         let built = rune::memo::memo_with_hash(memo_id.as_str(), combined, || {
             match run(self, Rc::from(id)) {
-                Ok(Some(root)) => {
+                Ok(Some(el)) => {
                     outcome = Outcome::Present;
-                    self.rekey_root(root, memo_id.as_str())
+                    el.key(memo_id.as_str())
                 }
                 Ok(None) => {
                     outcome = Outcome::Absent;
@@ -275,15 +225,15 @@ impl Inner {
         event_tag: Option<u64>,
         is_row: bool,
         call: impl FnOnce(&mut HostCtx<'_>, Val) -> Result<Val, ScriptError>,
-    ) -> Result<Option<(El, Option<u64>)>, ScriptError> {
+    ) -> Result<Option<El>, ScriptError> {
         let Some(view_handle) = vm.view else {
             return Err(ui_disabled());
         };
         let env = self.env(vm, surface, dark, reduced_motion, event_tag);
         let built = with_frame(attach::<S>(), Rc::clone(&env), || {
-            let res = self.timed(vm, |vm, session| -> Result<Option<(El, Option<u64>)>, ScriptError> {
+            self.timed(vm, |vm, session| -> Result<Option<El>, ScriptError> {
                 session
-                    .with_ctx(|ctx| -> Result<Option<(El, Option<u64>)>, ScriptError> {
+                    .with_ctx(|ctx| -> Result<Option<El>, ScriptError> {
                         let view_val = ctx.get_val(view_handle);
                         if vm.last_dark.get() != Some(dark) {
                             ctx.obj_set_str(view_val, "dark", Val::bool(dark));
@@ -297,11 +247,7 @@ impl Inner {
                         take_root_opt(ctx, out)
                     })
                     .map_err(ScriptError::from)?
-            });
-            if res.is_ok() {
-                self.commit_scroll_ops(&env.surface, take_placed_scrolls());
-            }
-            res
+            })
         });
         let memo_failed = env.memo_failed.get();
         if Rc::strong_count(&env) == 1
@@ -336,7 +282,7 @@ impl Inner {
         dark: bool,
         f: &JsFn,
         args: impl JsArgs,
-    ) -> Result<Option<(El, Option<u64>)>, ScriptError> {
+    ) -> Result<Option<El>, ScriptError> {
         let vm = self.check_render_fn_ready(f)?;
         let handle = f.handle();
         let reduced_motion = self.effective_reduced_motion();
@@ -357,9 +303,9 @@ impl Inner {
     }
 
     /// Calls `renderRow(i)` with 0-based index `i`.
-    pub(crate) fn row<S: 'static>(&self, spec: &Spec, i: usize, row_id: &str) -> (El, Option<u64>) {
+    pub(crate) fn row<S: 'static>(&self, spec: &Spec, i: usize) -> El {
         let Some(vm) = self.vm().filter(|vm| vm.id == spec.render.vm) else {
-            return (rune::el(), None);
+            return rune::el();
         };
         let f_handle = spec.render.func;
         self.run_render::<S>(
@@ -370,15 +316,13 @@ impl Inner {
             spec.render.tag,
             true,
             |ctx, _| {
-                with_memo_scope(row_id, || {
-                    let func = ctx.get_fn(f_handle);
-                    call_js_fn(ctx, func, &[Val::from(i)])
-                })
+                let func = ctx.get_fn(f_handle);
+                call_js_fn(ctx, func, &[Val::from(i)])
             },
         )
         .map_or_else(
-            |err| (row_error(&err.message), None),
-            |root| root.unwrap_or_else(|| (rune::el(), None)),
+            |err| row_error(&err.message),
+            |el| el.unwrap_or_else(rune::el),
         )
     }
 
@@ -413,18 +357,13 @@ impl Inner {
         out
     }
 
-    pub(crate) fn render<S: 'static>(
-        &self,
-        name: &str,
-        dark: bool,
-        reduced_motion: bool,
-    ) -> (El, Option<u64>) {
+    pub(crate) fn render<S: 'static>(&self, name: &str, dark: bool, reduced_motion: bool) -> El {
         let failed = self.failed.borrow().clone();
         if let Some(err) = failed {
-            return (self.error_el::<S>(&err.message, dark), None);
+            return self.error_el::<S>(&err.message, dark);
         }
         let Some(vm) = self.vm() else {
-            return (self.error_el::<S>("the script isn't running", dark), None);
+            return self.error_el::<S>("the script isn't running", dark);
         };
         let module = vm.module_handle();
         self.run_render::<S>(
@@ -446,56 +385,8 @@ impl Inner {
             },
         )
         .map_or_else(
-            |err| (self.error_el::<S>(&err.message, dark), None),
-            |root| root.unwrap_or_else(|| (rune::el(), None)),
+            |err| self.error_el::<S>(&err.message, dark),
+            |el| el.unwrap_or_else(rune::el),
         )
-    }
-
-    /// Dry-renders `name(view)` on an uncommitted candidate `vm` without mutating the live VM's
-    /// scroll queue, failure state, memo salt, or render metrics.
-    pub(crate) fn dry_render_surface(
-        &self,
-        vm: &Vm,
-        entry_path: &str,
-        name: &str,
-    ) -> Result<(), ScriptError> {
-        let Some(view_handle) = vm.view else {
-            return Err(ui_disabled());
-        };
-        let dark = self.dark.get();
-        let reduced_motion = self.effective_reduced_motion();
-        let prev_salt = self.salt.get();
-        self.salt.set(prev_salt.wrapping_add(1));
-        let env = self.env(vm, Rc::from(name), dark, reduced_motion, None);
-        self.salt.set(prev_salt);
-        let module = vm.module_handle();
-        with_frame(attach::<()>(), env, || {
-            let res = self.timed(vm, |vm, session| -> Result<(), ScriptError> {
-                session
-                    .with_ctx(|ctx| -> Result<(), ScriptError> {
-                        let view_val = ctx.get_val(view_handle);
-                        if vm.last_dark.get() != Some(dark) {
-                            ctx.obj_set_str(view_val, "dark", Val::bool(dark));
-                            vm.last_dark.set(Some(dark));
-                        }
-                        if vm.last_reduced_motion.get() != Some(reduced_motion) {
-                            ctx.obj_set_str(view_val, "reducedMotion", Val::bool(reduced_motion));
-                            vm.last_reduced_motion.set(Some(reduced_motion));
-                        }
-                        let render = export_fn_in_ctx(ctx, module, name).ok_or_else(|| {
-                            ScriptError::new(
-                                ErrorKind::Missing,
-                                format!("{entry_path} exports no {name} function"),
-                            )
-                        })?;
-                        let out = call_js_fn(ctx, render, &[view_val])?;
-                        let _ = take_root_opt(ctx, out)?;
-                        Ok(())
-                    })
-                    .map_err(ScriptError::from)?
-            });
-            let _ = take_placed_scrolls();
-            res
-        })
     }
 }

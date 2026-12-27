@@ -97,17 +97,17 @@ mod active {
                         let label = bridge
                             .bound_tcp_addr()
                             .map_or_else(|| endpoint.clone(), |a| format!("tcp://{a}"));
-                        rune_core::eprintln_lossy!("rune: android inspect socket listening on {label}");
+                        eprintln!("rune: android inspect socket listening on {label}");
                         host.inspect = Some(bridge);
                     }
                     Err(err) => {
-                        rune_core::eprintln_lossy!("rune: android inspect socket failed to bind: {err}");
+                        eprintln!("rune: android inspect socket failed to bind: {err}");
                     }
                 }
             }
             Ok(None) => {}
             Err(err) => {
-                rune_core::eprintln_lossy!("rune: android inspect socket refused: {err}");
+                eprintln!("rune: android inspect socket refused: {err}");
             }
         }
     }

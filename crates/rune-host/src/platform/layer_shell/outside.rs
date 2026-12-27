@@ -224,14 +224,9 @@ impl State {
         };
         let gesture = slot.gestures.entry(seat).or_default();
         if let Some(bounds) = slot.lifecycle.mapped_size() {
-            let position = gesture.release_pos();
             for effect in outside_machine::step_gesture(gesture, event, bounds, &slot.grown_holes) {
                 let outside_machine::GestureEffect::Press(button) = effect;
-                self.input.push(Input::OutsidePress(crate::OutsidePress {
-                    button,
-                    position,
-                    display: Some(crate::NativeDisplayId::Wayland(output)),
-                }));
+                self.input.push(Input::OutsidePress(button));
             }
         } else {
             for _ in outside_machine::step_gesture(gesture, event, (0, 0), &[]) {}
@@ -252,15 +247,9 @@ impl State {
                 Some(bounds) => (bounds, slot.grown_holes.as_slice()),
                 None => ((0, 0), &[][..]),
             };
-            let position = gesture.release_pos();
-            let output = slot.output;
             for effect in outside_machine::step_gesture(gesture, event, bounds, holes) {
                 let outside_machine::GestureEffect::Press(button) = effect;
-                self.input.push(Input::OutsidePress(crate::OutsidePress {
-                    button,
-                    position,
-                    display: Some(crate::NativeDisplayId::Wayland(output)),
-                }));
+                self.input.push(Input::OutsidePress(button));
             }
             if gesture.hover.is_none() && gesture.contact == outside_machine::Contact::Idle {
                 slot.gestures.remove(&seat);

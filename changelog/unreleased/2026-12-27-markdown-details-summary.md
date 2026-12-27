@@ -1,1 +1,0 @@
-- `rune-kit`: added opt-in `Dialect::details(bool)` and `Markdown::details(open, toggle)` to parse and fold HTML `<details>`/`<summary>` blocks (including `open` attribute, nested Markdown, Tab-focusable button summary with `expanded` state, and visible unclosed blocks while streaming) with open state held by the app and without changing `Block` (Closes #11377).

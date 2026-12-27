@@ -683,7 +683,6 @@ impl TextSpec {
                 extra.hanging_indent = crate::text::HangingIndent::None;
                 extra.line_layouts.clear();
                 extra.line_height_mode = crate::text::LineHeightMode::Relative;
-                extra.word_break = crate::text::WordBreak::Normal;
             }
         }
         self.cold.secure_concealed = true;

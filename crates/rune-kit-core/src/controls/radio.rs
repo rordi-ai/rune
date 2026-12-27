@@ -199,9 +199,7 @@ impl RadioItem {
                 root = root.center();
             }
         } else {
-            let sx = if has_side { 0.0 } else { ((24.0 - look.size) * 0.5).max(0.0) };
-            let sy = ((24.0 - stack_h) * 0.5).max(0.0);
-            root = root.items_start().hit_slop_xy(sx, sy);
+            root = root.items_start();
         }
         root = root.child(el().key("stack").size(look.size, stack_h).child(control).a11y_hidden());
         if let Some(key) = self.key.or(fallback_key) {

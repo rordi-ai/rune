@@ -1,1 +1,0 @@
-- Add `Script::poll_for`, `Script::poll_surfaces`, and `Script::add_waker` to `rune-psychoscript` so a `Script` shared across multiple overlays routes `scrollToIndex` targets, `onScroll` events, timer wakes, and version-bump redraws to each surface's own runtime (#11589).

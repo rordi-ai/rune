@@ -1,1 +1,0 @@
-- Fix missing accessible names on `Role::Label` elements that carry an author label without their own text (such as `RollingText` and `role("text").label(...)`) by copying the author label into the node's value when no spoken text is present (#12040).

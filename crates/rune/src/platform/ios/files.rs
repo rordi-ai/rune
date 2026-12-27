@@ -509,14 +509,8 @@ pub(super) unsafe fn present_picker(
                     cleanup_temp_dir(Some(&dir));
                     return Err(error_outcome("iOS save placeholder path is not valid UTF-8"));
                 };
-                let Some(url) =
-                    NSURL::file_url_with_path_is_directory(&NSString::from_str(path_str), false)
-                else {
-                    cleanup_temp_dir(Some(&dir));
-                    return Err(error_outcome(
-                        "iOS save placeholder path is not a valid file URL",
-                    ));
-                };
+                let url =
+                    NSURL::file_url_with_path_is_directory(&NSString::from_str(path_str), false);
                 let urls = NSArray::from_ptrs(&[url.as_objc_ptr().cast_const()]);
                 let alloc: *mut AnyObject = msg_send![picker_cls, alloc];
                 let raw: *mut AnyObject = msg_send![
@@ -536,9 +530,10 @@ pub(super) unsafe fn present_picker(
 
         if let Some(dir) = &req.directory
             && let Some(dir_str) = dir.to_str()
-            && let Some(dir_url) =
-                NSURL::file_url_with_path_is_directory(&NSString::from_str(dir_str), true)
+            && !dir_str.is_empty()
         {
+            let dir_url =
+                NSURL::file_url_with_path_is_directory(&NSString::from_str(dir_str), true);
             let _: () = msg_send![&*picker, setDirectoryURL: dir_url.as_ptr()];
         }
 

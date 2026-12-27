@@ -12,33 +12,7 @@ use crate::runtime::{AnyObject, BOOL, CGFloat, CGPoint, CGRect, from_objc_bool, 
 use super::sys::CAAutoresizingMask;
 use super::sys::{CACornerMask, CALayer};
 
-#[inline]
-fn point_is_finite(p: CGPoint) -> bool {
-    p.x.is_finite() && p.y.is_finite()
-}
-
-#[inline]
-fn rect_is_finite(r: CGRect) -> bool {
-    point_is_finite(r.origin) && r.size.width.is_finite() && r.size.height.is_finite()
-}
-
 impl CALayer {
-    /// Returns `true` if `candidate` is `self` or an ancestor of `self`.
-    fn would_create_cycle(&self, candidate: &CALayer) -> bool {
-        let target = candidate.as_ptr();
-        if self.as_ptr() == target {
-            return true;
-        }
-        let mut cur = self.superlayer();
-        while let Some(parent) = cur {
-            if parent.as_ptr() == target {
-                return true;
-            }
-            cur = parent.superlayer();
-        }
-        false
-    }
-
     /// Returns the layer's bounds rectangle.
     #[inline]
     pub fn bounds(&self) -> CGRect {
@@ -46,13 +20,10 @@ impl CALayer {
         unsafe { msg_send![self.as_objc_ptr(), bounds] }
     }
 
-    /// Sets the layer's bounds rectangle (no-op if any component is non-finite).
+    /// Sets the layer's bounds rectangle.
     #[inline]
     pub fn set_bounds(&self, bounds: CGRect) {
-        if !rect_is_finite(bounds) {
-            return;
-        }
-        // SAFETY: `self` is a valid `CALayer`; `bounds` is finite so `setBounds:` will not throw.
+        // SAFETY: `self` is a valid `CALayer`; `setBounds:` takes `CGRect`.
         unsafe {
             let (): () = msg_send![self.as_objc_ptr(), setBounds: bounds];
         }
@@ -65,13 +36,10 @@ impl CALayer {
         unsafe { msg_send![self.as_objc_ptr(), frame] }
     }
 
-    /// Sets the layer's frame rectangle (no-op if any component is non-finite).
+    /// Sets the layer's frame rectangle.
     #[inline]
     pub fn set_frame(&self, frame: CGRect) {
-        if !rect_is_finite(frame) {
-            return;
-        }
-        // SAFETY: `self` is a valid `CALayer`; `frame` is finite so `setFrame:` will not throw.
+        // SAFETY: `self` is a valid `CALayer`; `setFrame:` takes `CGRect`.
         unsafe {
             let (): () = msg_send![self.as_objc_ptr(), setFrame: frame];
         }
@@ -84,13 +52,10 @@ impl CALayer {
         unsafe { msg_send![self.as_objc_ptr(), position] }
     }
 
-    /// Sets the layer's position (no-op if either coordinate is non-finite).
+    /// Sets the layer's position.
     #[inline]
     pub fn set_position(&self, position: CGPoint) {
-        if !point_is_finite(position) {
-            return;
-        }
-        // SAFETY: `self` is a valid `CALayer`; `position` is finite so `setPosition:` will not throw.
+        // SAFETY: `self` is a valid `CALayer`; `setPosition:` takes `CGPoint`.
         unsafe {
             let (): () = msg_send![self.as_objc_ptr(), setPosition: position];
         }
@@ -352,50 +317,38 @@ impl CALayer {
         unsafe { CfRef::from_get_rule(raw) }
     }
 
-    /// Appends `layer` as a sublayer of `self` (no-op if doing so would create a cycle).
+    /// Appends `layer` as a sublayer of `self`.
     #[inline]
     pub fn add_sublayer(&self, layer: &CALayer) {
-        if self.would_create_cycle(layer) {
-            return;
-        }
-        // SAFETY: Both `self` and `layer` are valid `CALayer` instances and form no cycle.
+        // SAFETY: Both `self` and `layer` are valid `CALayer` instances.
         unsafe {
             let (): () = msg_send![self.as_objc_ptr(), addSublayer: layer.as_ptr()];
         }
     }
 
-    /// Inserts `layer` at `index` in the sublayers list (no-op if doing so would create a cycle).
+    /// Inserts `layer` at `index` in the sublayers list.
     #[inline]
     pub fn insert_sublayer_at_index(&self, layer: &CALayer, index: u32) {
-        if self.would_create_cycle(layer) {
-            return;
-        }
-        // SAFETY: Both `self` and `layer` are valid `CALayer` instances and form no cycle.
+        // SAFETY: Both `self` and `layer` are valid `CALayer` instances.
         unsafe {
             let (): () =
                 msg_send![self.as_objc_ptr(), insertSublayer: layer.as_ptr(), atIndex: index];
         }
     }
 
-    /// Inserts `layer` immediately below `sibling` (no-op if doing so would create a cycle).
+    /// Inserts `layer` immediately below `sibling`.
     #[inline]
     pub fn insert_sublayer_below(&self, layer: &CALayer, sibling: Option<&CALayer>) {
-        if self.would_create_cycle(layer) {
-            return;
-        }
-        // SAFETY: `self`, `layer`, and optional `sibling` are valid `CALayer`s and form no cycle.
+        // SAFETY: `self`, `layer`, and optional `sibling` are valid `CALayer` instances.
         unsafe {
             let (): () = msg_send![self.as_objc_ptr(), insertSublayer: layer.as_ptr(), below: opt_ptr(sibling)];
         }
     }
 
-    /// Inserts `layer` immediately above `sibling` (no-op if doing so would create a cycle).
+    /// Inserts `layer` immediately above `sibling`.
     #[inline]
     pub fn insert_sublayer_above(&self, layer: &CALayer, sibling: Option<&CALayer>) {
-        if self.would_create_cycle(layer) {
-            return;
-        }
-        // SAFETY: `self`, `layer`, and optional `sibling` are valid `CALayer`s and form no cycle.
+        // SAFETY: `self`, `layer`, and optional `sibling` are valid `CALayer` instances.
         unsafe {
             let (): () = msg_send![self.as_objc_ptr(), insertSublayer: layer.as_ptr(), above: opt_ptr(sibling)];
         }

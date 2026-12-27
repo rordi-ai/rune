@@ -124,9 +124,9 @@ unsafe extern "C" fn activated(_: Ref, event: Ref, data: Ref) -> i32 {
 fn dispatch_ns_event(state: &DoubleTapState, event: NonNull<NSEvent>) {
     // SAFETY: AppKit passes a live `NSEvent` on the main thread inside monitor callbacks.
     let event = unsafe { event.as_ref() };
-    let Some(key_code) = event.key_code() else { return };
-    let (event_type, flags, timestamp) = (
+    let (event_type, key_code, flags, timestamp) = (
         event.event_type(),
+        event.key_code(),
         event.modifier_flags().bits() as u64,
         event.timestamp(),
     );

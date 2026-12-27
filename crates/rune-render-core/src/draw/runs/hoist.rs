@@ -390,15 +390,7 @@ pub fn build_run_bounds_from(
         _ => first_changed,
     };
     out.truncate(keep);
-    if out
-        .last()
-        .is_some_and(|prev| prev.start >= prev.end || prev.end as usize > i)
-    {
-        build_run_bounds(kinds, instances, out);
-        return;
-    }
-    if i > 0
-        && i < n
+    if i < n
         && let Some(prev) = out.last_mut()
         && prev.end as usize == i
         && let Some(g) = hoist_group(kinds[i])

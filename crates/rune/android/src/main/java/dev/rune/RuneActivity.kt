@@ -75,18 +75,6 @@ open class RuneActivity : Activity() {
     private val shareRequestSlots = ShareRequestSlots(REQUEST_CODE_SHARE, REQUEST_CODE_SHARE_COUNT)
     private lateinit var userPresence: RuneUserPresence
     private lateinit var displayFeatures: RuneDisplayFeatures
-    private var activityMetaDataLoaded: Boolean = false
-    private var cachedActivityMetaData: Bundle? = null
-
-    private fun activityMetaData(): Bundle? {
-        if (!activityMetaDataLoaded) {
-            @Suppress("DEPRECATION")
-            val info = packageManager.getActivityInfo(componentName, PackageManager.GET_META_DATA)
-            cachedActivityMetaData = info.metaData
-            activityMetaDataLoaded = true
-        }
-        return cachedActivityMetaData
-    }
 
     @Suppress("DEPRECATION")
     private fun takeRetainedInstance(): RetainedInstance? {
@@ -95,7 +83,9 @@ open class RuneActivity : Activity() {
 
     /** Override to supply the Rust cdylib name without manifest meta-data. */
     protected open fun nativeLibraryName(): String {
-        return activityMetaData()?.getString(META_LIB_NAME) ?: DEFAULT_LIB_NAME
+        @Suppress("DEPRECATION")
+        val info = packageManager.getActivityInfo(componentName, PackageManager.GET_META_DATA)
+        return info.metaData?.getString(META_LIB_NAME) ?: DEFAULT_LIB_NAME
     }
 
     /**
@@ -106,7 +96,9 @@ open class RuneActivity : Activity() {
      */
     protected open fun createSplashView(): View? {
         return try {
-            RuneSplash.createFromMetaData(this, activityMetaData())
+            @Suppress("DEPRECATION")
+            val info = packageManager.getActivityInfo(componentName, PackageManager.GET_META_DATA)
+            RuneSplash.createFromMetaData(this, info.metaData)
         } catch (_: PackageManager.NameNotFoundException) {
             null
         }

@@ -38,7 +38,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 static ANDROID_REDUCED_MOTION: AtomicBool = AtomicBool::new(false);
 static ANDROID_INCREASED_CONTRAST: AtomicBool = AtomicBool::new(false);
-static ANDROID_SCREEN_READER: AtomicBool = AtomicBool::new(false);
 
 /// Updates Android's cached `reduced_motion` flag pushed from `dev.rune.RuneView`.
 #[doc(hidden)] pub fn set_android_reduced_motion(reduced: bool) {
@@ -58,16 +57,4 @@ static ANDROID_SCREEN_READER: AtomicBool = AtomicBool::new(false);
 /// Reads Android's cached `increased_contrast` flag pushed from `dev.rune.RuneView`.
 #[doc(hidden)] pub fn read_android_increased_contrast() -> bool {
     ANDROID_INCREASED_CONTRAST.load(Ordering::Relaxed)
-}
-
-/// Updates Android's cached screen-reader flag (`AccessibilityManager.isTouchExplorationEnabled`)
-/// pushed from `dev.rune.RuneView`.
-#[doc(hidden)] pub fn set_android_screen_reader(active: bool) {
-    ANDROID_SCREEN_READER.store(active, Ordering::Relaxed);
-}
-
-/// Reads Android's cached screen-reader flag (`AccessibilityManager.isTouchExplorationEnabled`)
-/// pushed from `dev.rune.RuneView`.
-#[doc(hidden)] pub fn read_android_screen_reader() -> bool {
-    ANDROID_SCREEN_READER.load(Ordering::Relaxed)
 }

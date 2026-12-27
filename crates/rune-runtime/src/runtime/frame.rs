@@ -139,9 +139,9 @@ impl RuntimeCore {
                 matches!(
                     a,
                     Action::Layout(..)
-                        | Action::ScreenLayout(..) | Action::LayoutBounds(..)
+                        | Action::ScreenLayout(..)
                         | Action::DrawnLayout(..)
-                        | Action::Visible(..) | Action::VisibleGone(..)
+                        | Action::Visible(..)
                         | Action::Intersection(..)
                         | Action::VisibleRows(..)
                         | Action::FullyVisibleRows(..)
@@ -347,8 +347,9 @@ impl RuntimeCore {
             // belong to prior layout, paint, scroll, or pointer state rather than input timed
             // at `target`. Deliver them first so a timer sub-step cannot queue a newer report
             // ahead of an older held one.
-            let is_immediate = |q: &crate::runtime::Queued| {
-                matches!(
+            let mut input = Vec::new();
+            for q in std::mem::take(&mut self.frame.queue) {
+                if matches!(
                     q.action,
                     Action::HoverChange(..)
                         | Action::PressingChange(..)
@@ -356,9 +357,9 @@ impl RuntimeCore {
                         | Action::TextHoverOffset(..)
                         | Action::HoverFocus(..)
                         | Action::Layout(..)
-                        | Action::ScreenLayout(..) | Action::LayoutBounds(..)
+                        | Action::ScreenLayout(..)
                         | Action::DrawnLayout(..)
-                        | Action::Visible(..) | Action::VisibleGone(..)
+                        | Action::Visible(..)
                         | Action::Intersection(..)
                         | Action::VisibleRows(..)
                         | Action::FullyVisibleRows(..)
@@ -370,22 +371,12 @@ impl RuntimeCore {
                         | Action::SelectionChange(..)
                         | Action::AnimComplete { .. }
                 ) || (!q.input && matches!(q.action, Action::Hover(..)))
-            };
-            let mut taken = self.take_action_queue().into_vec();
-            let mut input = if taken.iter().any(is_immediate) {
-                let mut held = Vec::new();
-                for q in taken.drain(..) {
-                    if is_immediate(&q) {
-                        self.frame.queue.push_queued(q);
-                    } else {
-                        held.push(q);
-                    }
+                {
+                    self.frame.queue.push_queued(q);
+                } else {
+                    input.push(q);
                 }
-                self.recycle_action_vec(taken);
-                held
-            } else {
-                taken
-            };
+            }
             let mut catch_up = catch_up;
             while let Some(at) = self.timer_step(target) {
                 let step = at - self.clock;
@@ -393,18 +384,7 @@ impl RuntimeCore {
                 catch_up -= old;
                 self.frame_step(app, step, old, step - old);
             }
-            if !input.is_empty() {
-                if self.frame.queue.is_empty() && self.frame.queue.capacity() < input.capacity() {
-                    let prev = std::mem::replace(
-                        &mut self.frame.queue,
-                        crate::runtime::ActionQueue::from_vec(input),
-                    );
-                    self.recycle_action_queue(prev);
-                } else {
-                    self.frame.queue.extend(input.drain(..));
-                    self.recycle_action_vec(input);
-                }
-            }
+            self.frame.queue.extend(input);
             let step = target - self.clock;
             let old = step.min(catch_up);
             let animating = self.frame_step(app, step, old, step - old);
@@ -583,7 +563,7 @@ impl RuntimeCore {
         handler_ran: &mut bool,
         #[cfg(debug_assertions)] ran_other: &mut bool,
     ) -> bool {
-        if tx.cold().is_none_or(|c| !c.cancel_pointer && c.handoff_drag_out.is_none() && c.start_drag_out.is_none()) {
+        if tx.cold().is_none_or(|c| !c.cancel_pointer && c.handoff_drag_out.is_none()) {
             return false;
         }
         self.flush_cancel_pointer_cold(
@@ -616,19 +596,9 @@ impl RuntimeCore {
                 #[cfg(debug_assertions)]
                 ran_other,
             );
-            return self.flush_start_drag_out(
-                app,
-                tx,
-                ran,
-                ran_shared,
-                why,
-                handler_ran,
-                #[cfg(debug_assertions)]
-                ran_other,
-            );
+            return false;
         }
         drop(tx.take_cold(|cold| &mut cold.handoff_drag_out));
-        drop(tx.take_cold(|cold| &mut cold.start_drag_out));
         let had_drag = self
             .pointer
             .press_held()

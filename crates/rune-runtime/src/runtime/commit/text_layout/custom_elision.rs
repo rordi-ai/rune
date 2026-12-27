@@ -341,7 +341,6 @@ fn custom_probe_sufficient(
             }
             let mut budget = MAX_CONTENT_THRESHOLD;
             let wide_cap = 16_384.0 * scale.max(1.0);
-            let mut prev_end = 0usize;
             loop {
                 let raw_end = if end_mode {
                     bounded::hard_break_prefix_end(content, lines, budget.min(content.len()))
@@ -351,10 +350,9 @@ fn custom_probe_sufficient(
                 };
                 let end = bounded::ceil_grapheme_boundary(content, raw_end);
                 let c = measure_prefix(end)?;
-                if end >= content.len() || end <= prev_end || c.measured.lines.len() > lines || c.full_width > wide_cap {
+                if end >= content.len() || c.measured.lines.len() > lines || c.full_width > wide_cap {
                     return Some((c, end));
                 }
-                prev_end = end;
                 budget = budget.max(end).saturating_mul(2);
             }
         }
@@ -364,7 +362,6 @@ fn custom_probe_sufficient(
         return Some((measure_prefix(content.len())?, content.len()));
     }
     let margin = bounded::overflow_margin(spec, scale);
-    let mut prev_end = 0usize;
     loop {
         let (raw_end, hit_hb) = match bounded::hard_break_prefix_end(content, lines, budget.min(content.len())) {
             Some(hb) => (hb, true),
@@ -373,12 +370,10 @@ fn custom_probe_sufficient(
         let end = bounded::ceil_grapheme_boundary(content, raw_end);
         let c = measure_prefix(end)?;
         if end >= content.len()
-            || end <= prev_end
             || custom_probe_sufficient(&c, content, end, lines, mw, margin, end_mode, hit_hb, spec.wrap_anywhere())
         {
             return Some((c, end));
         }
-        prev_end = end;
         budget = budget.max(end).saturating_mul(2);
     }
 }
@@ -480,7 +475,6 @@ fn clamp_middle_tail_custom(
     let head_end = if tail_b <= budget {
         tail_b
     } else {
-        let mut prev_prefix_end = 0usize;
         loop {
             let (raw_end, hit_hb) = match bounded::hard_break_prefix_end(&content[..tail_b], lines, budget.min(tail_b)) {
                 Some(hb) => (hb, true),
@@ -490,10 +484,6 @@ fn clamp_middle_tail_custom(
             if end >= tail_b {
                 break tail_b;
             }
-            if end <= prev_prefix_end {
-                break end;
-            }
-            prev_prefix_end = end;
             let trimmed_end = content[..end].trim_end().len();
             let Some(l_win) = make(ell.elision(trimmed_end, tail_b)) else {
                 return CustomElideOutcome::Declined;

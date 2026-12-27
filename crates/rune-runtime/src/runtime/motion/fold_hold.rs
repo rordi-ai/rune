@@ -465,7 +465,6 @@ impl RuntimeCore {
                     hold: None,
                     fallbacks: Vec::new(),
                     explicit: false,
-                    viewport_was: None,
                 })));
             }
         }

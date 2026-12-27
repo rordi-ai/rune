@@ -168,10 +168,13 @@ impl RuntimeCore {
         }
         let n = nodes.map_or_else(|| self.tree.node(i), |ns| &ns[i]);
         let (inp, spec, laid) = (n.input.as_deref()?, n.text_spec()?, n.text_layout()?);
-        let (a, b) = field_touch_range(&inp.edit)?;
+        if !inp.edit.focused || inp.edit.preedit().is_some() {
+            return None;
+        }
         let read_only = nodes.map_or_else(|| self.is_node_read_only(i), |ns| node_read_only_in(ns, i));
         let secure = inp.edit.is_secure()
             || nodes.map_or_else(|| self.tree.node_is_secure(i), |ns| crate::runtime::types::TreeState::node_is_secure_in(ns, i));
+        let (a, b) = inp.edit.range();
         if a == b && read_only {
             return None;
         }
@@ -195,7 +198,7 @@ impl RuntimeCore {
             let visible = Self::anchor_visible(x, top, bottom, clip);
             HandleAnchor { x, top, bottom, visible }
         };
-        let can_select_all = field_can_select_all(&inp.edit);
+        let can_select_all = !inp.edit.text.is_empty();
         if a == b {
             let byte = caret_index(&inp.edit, spec.display_str(Some(inp)));
             let start = anchor_at(byte, inp.edit.affinity);

@@ -8,12 +8,6 @@
 #![deny(unsafe_code)]
 #![allow(private_interfaces, private_bounds)]
 
-// Ignore closed-pipe stderr errors (EPIPE / ERROR_NO_DATA) so runtime diagnostics never panic.
-#[allow(unused_macros)]
-macro_rules! eprintln {
-    ($($arg:tt)*) => { ::rune_core::eprintln_lossy!($($arg)*) };
-}
-
 #[doc(hidden)]
 #[allow(unused_imports, ambiguous_glob_reexports)]
 pub use rune_runtime::*;
@@ -30,7 +24,7 @@ pub mod runtime;
 
 #[doc(hidden)]
 #[allow(unused_imports)]
-pub use a11y::{A11yAuditOptions, A11yAuditRule, A11yIssue, A11ySourceLocation, AccessibilityLink};
+pub use a11y::{A11yAuditOptions, A11yAuditRule, A11yIssue, AccessibilityLink};
 
 /// Extension traits exposing typed `A11yTree` downcasts over `rune-runtime`'s type-erased
 /// [`A11yTreeSlot`](rune_runtime::runtime::semantic::A11yTreeSlot) without introducing `E0116`

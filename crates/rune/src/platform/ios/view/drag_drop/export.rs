@@ -35,7 +35,7 @@ unsafe fn register_data_rep(provider: &NSItemProvider, uti: &str, bytes: Arc<[u8
                 });
             }));
             if caught.is_err() {
-                rune_core::eprintln_lossy!("rune: iOS drag data provider panicked");
+                eprintln!("rune: iOS drag data provider panicked");
             }
             ptr::null_mut()
         },
@@ -85,13 +85,11 @@ unsafe fn register_promise_rep(
                         Ok(dest) => {
                             let ns_path = NSString::from_str(&dest.to_string_lossy());
                             let url = NSURL::file_url_with_path(&ns_path);
-                            let url_ptr = url.as_ref().map_or(ptr::null_mut(), |u| u.as_ptr());
-                            // SAFETY: Foundation guarantees `completion` is a valid callable block,
-                            // and `url` stays alive across the call when non-null.
+                            // SAFETY: Foundation guarantees `completion` is a valid callable block.
                             unsafe {
                                 completion
                                     .as_ref()
-                                    .call((url_ptr, NO, ptr::null_mut()));
+                                    .call((url.as_ptr(), NO, ptr::null_mut()));
                             }
                         }
                         Err(_) => {
@@ -106,7 +104,7 @@ unsafe fn register_promise_rep(
                 });
             }));
             if caught.is_err() {
-                rune_core::eprintln_lossy!("rune: iOS promised file drag provider panicked");
+                eprintln!("rune: iOS promised file drag provider panicked");
             }
             ptr::null_mut()
         },
@@ -202,9 +200,7 @@ pub(super) unsafe fn build_drag_items(
 
     for path in &plan.files {
         let ns_path = NSString::from_str(&path.to_string_lossy());
-        let Some(file_url) = NSURL::file_url_with_path(&ns_path) else {
-            continue;
-        };
+        let file_url = NSURL::file_url_with_path(&ns_path);
         if let Some(provider) = NSItemProvider::with_contents_of_url(Some(&file_url)) {
             providers.push(provider);
         }

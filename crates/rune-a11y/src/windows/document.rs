@@ -22,7 +22,7 @@ use super::node::{PlatformNode, PlatformNodeCom, VTBL_SIMPLE, com_out_ptr};
 use super::table_scroll::providers_safe_array;
 use super::text::PlatformRange;
 use super::embedded::{
-    DocEndpoint, EpKey, RelNode, ResolvedEp, child_embedded_span, is_embedded_object, is_textless_embedded,
+    DocEndpoint, EpKey, ResolvedEp, child_embedded_span, is_embedded_object, is_textless_embedded,
     next_preorder,
 };
 use super::text_move::{State, uia_catch};
@@ -193,9 +193,10 @@ fn container_text_run_span<'a>(
 
 pub(super) fn insertion_range<'a>(root: NodeRef<'a>, child: &NodeRef<'a>) -> Option<TextRange<'a>> {
     let root_id = root.id();
+    let child_path = child.relative_index_path(root_id);
     let mut prev: Option<NodeRef<'a>> = None;
     for run in root.text_runs() {
-        if run.cmp_relative_order(child, root_id) == core::cmp::Ordering::Greater {
+        if run.relative_index_path(root_id) > child_path {
             return Some(degenerate_range(root, run, 0));
         }
         prev = Some(run);
@@ -608,8 +609,8 @@ pub(super) fn get_children_for_range(
     let end_run = *end_pos.inner_node();
     let start_idx = start_pos.inner.character_index;
     let end_idx = end_pos.inner.character_index;
-    let start_key = (RelNode(root_id, Some(start_run)), start_idx);
-    let end_key = (RelNode(root_id, Some(end_run)), end_idx);
+    let start_key = (start_run.relative_index_path(root_id), start_idx);
+    let end_key = (end_run.relative_index_path(root_id), end_idx);
     if start_key >= end_key {
         return safe_array_from_com_slice(&[]);
     }
@@ -627,8 +628,8 @@ pub(super) fn get_children_for_range(
             continue;
         }
         let included = if let Some((first, last)) = child_text_run_span(root_id, &child) {
-            let c_start = (RelNode(root_id, Some(first)), 0);
-            let c_end = (RelNode(root_id, Some(last)), last.data().character_lengths().len());
+            let c_start = (first.relative_index_path(root_id), 0);
+            let c_end = (last.relative_index_path(root_id), last.data().character_lengths().len());
             if c_start < c_end {
                 start_key < end_key && c_start < end_key && c_end > start_key
             } else {
@@ -637,7 +638,7 @@ pub(super) fn get_children_for_range(
                     && (at_end || c_start.0 <= end_key.0)
             }
         } else {
-            let c_path = RelNode(root_id, Some(child));
+            let c_path = child.relative_index_path(root_id);
             (at_start || start_key.0 <= c_path) && (at_end || c_path <= end_key.0)
         };
         if included {
@@ -679,8 +680,8 @@ pub(super) fn mixed_enclosing_id<'a>(
     root: NodeRef<'a>,
     rs: &ResolvedEp<'a>,
     re: &ResolvedEp<'a>,
-    sk: &EpKey<'a>,
-    ek: &EpKey<'a>,
+    sk: &EpKey,
+    ek: &EpKey,
 ) -> NodeId {
     let root_id = root.id();
     if matches!(rs, ResolvedEp::DocStart(_) | ResolvedEp::DocEnd(_))
@@ -717,11 +718,11 @@ pub(super) fn mixed_enclosing_id<'a>(
         };
         while let Some(node) = cur {
             if lca.as_ref().is_some_and(|v| v.len() <= 1) { break; }
-            let np = RelNode(root_id, Some(node));
+            let np = node.relative_index_path(root_id);
             if np > ek.1 { break; }
             if is_textless_embedded(&root, &node) {
-                let cs = (0i8, np, 0usize, 0u8);
-                let ce = (0i8, np, 0usize, 1u8);
+                let cs = (0i8, np.clone(), 0usize, 0u8);
+                let ce = (0i8, np.clone(), 0usize, 1u8);
                 if &cs < ek && &ce > sk {
                     let mut ch = vec![node.id()];
                     ch.extend(included_ancestors_to_root(&node, root_id));
@@ -745,8 +746,8 @@ pub(super) fn get_children_for_keys<'a>(
     tree: &'a crate::A11yTree,
     root: NodeRef<'a>,
     enclosing_id: NodeId,
-    start_key: &EpKey<'a>,
-    end_key: &EpKey<'a>,
+    start_key: &EpKey,
+    end_key: &EpKey,
     context: &Arc<super::context::Context>,
 ) -> ComResult<*mut SAFEARRAY> {
     let root_id = root.id();
@@ -759,18 +760,18 @@ pub(super) fn get_children_for_keys<'a>(
         }
         let text_span = child_text_run_span(root_id, &child).map(|(first, last)| {
             (
-                (0i8, RelNode(root_id, Some(first)), 0usize, 0u8),
-                (0i8, RelNode(root_id, Some(last)), last.data().character_lengths().len(), 0u8),
+                (0i8, first.relative_index_path(root_id), 0usize, 0u8),
+                (0i8, last.relative_index_path(root_id), last.data().character_lengths().len(), 0u8),
             )
         });
         let emb_span = if text_span.is_none() && is_embedded_object(&root, &child) {
-            let p = RelNode(root_id, Some(child));
-            Some(((0i8, p, 0usize, 0u8), (0i8, p, 0usize, 1u8)))
+            let p = child.relative_index_path(root_id);
+            Some(((0i8, p.clone(), 0usize, 0u8), (0i8, p, 0usize, 1u8)))
         } else {
             child_embedded_span(tree, &root, &child).map(|(fe, le)| {
                 (
-                    (0i8, RelNode(root_id, Some(fe)), 0usize, 0u8),
-                    (0i8, RelNode(root_id, Some(le)), 0usize, 1u8),
+                    (0i8, fe.relative_index_path(root_id), 0usize, 0u8),
+                    (0i8, le.relative_index_path(root_id), 0usize, 1u8),
                 )
             })
         };
@@ -781,7 +782,7 @@ pub(super) fn get_children_for_keys<'a>(
             }
             (None, Some((cs, ce))) => &cs < end_key && &ce > start_key,
             (None, None) => {
-                let cp = (0i8, RelNode(root_id, Some(child)), 0usize, 0u8);
+                let cp = (0i8, child.relative_index_path(root_id), 0usize, 0u8);
                 start_key < &cp && &cp < end_key
             }
         };

@@ -105,31 +105,6 @@ impl SpeechVoice {
     }
 }
 
-/// iOS `AVAudioSession` policy held while an utterance is actively speaking.
-///
-/// On iOS, managed presets activate `AVAudioSessionCategoryPlayback` with
-/// `AVAudioSessionModeSpokenAudio` off the main thread so speech ignores the Ring/Silent switch,
-/// leave an active `PlayAndRecord` voice session untouched, share the playback lease count with
-/// `rune-media-av`, and release with `NotifyOthersOnDeactivation` on pause, interruption, or when
-/// the queue goes idle (re-acquiring on [`Speech::resume`](crate::Speech::resume)). Ignored on
-/// non-iOS platforms.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-#[non_exhaustive]
-pub enum SpeechAudioSession {
-    /// Lower the volume of other apps' audio while speaking (`DuckOthers`, default).
-    #[default]
-    DuckOthers,
-    /// Mix with other apps' audio without lowering its volume (`MixWithOthers`).
-    MixWithOthers,
-    /// Pause other apps' spoken audio (such as podcasts) while mixing with non-spoken audio
-    /// (`InterruptSpokenAudioAndMixWithOthers`).
-    InterruptSpokenAudio,
-    /// Interrupt other apps' audio with no mixing options.
-    Exclusive,
-    /// Do not configure, activate, or deactivate `AVAudioSession`; the app manages it directly.
-    Unmanaged,
-}
-
 /// Per-utterance synthesis parameters.
 ///
 /// Defaults are `rate = 1.0`, `pitch = 1.0`, `volume = 1.0`, and the platform's
@@ -141,7 +116,6 @@ pub struct SpeechOptions {
     rate: f32,
     pitch: f32,
     volume: f32,
-    audio_session: SpeechAudioSession,
 }
 
 impl Default for SpeechOptions {
@@ -159,7 +133,6 @@ impl SpeechOptions {
             rate: 1.0,
             pitch: 1.0,
             volume: 1.0,
-            audio_session: SpeechAudioSession::DuckOthers,
         }
     }
 
@@ -201,13 +174,6 @@ impl SpeechOptions {
         self
     }
 
-    /// Sets the iOS `AVAudioSession` lease policy for this utterance (defaults to
-    /// [`SpeechAudioSession::DuckOthers`]). Ignored on non-iOS platforms.
-    pub fn audio_session(mut self, policy: SpeechAudioSession) -> Self {
-        self.audio_session = policy;
-        self
-    }
-
     /// Returns the requested voice ID, if any.
     #[inline]
     pub fn voice_id(&self) -> Option<&str> {
@@ -237,12 +203,6 @@ impl SpeechOptions {
     pub fn volume_value(&self) -> f32 {
         self.volume
     }
-
-    /// Returns the configured iOS [`SpeechAudioSession`] policy.
-    #[inline]
-    pub const fn audio_session_policy(&self) -> SpeechAudioSession {
-        self.audio_session
-    }
 }
 
 /// Playback state of a [`Speech`](crate::Speech) synthesizer.
@@ -256,10 +216,6 @@ pub enum SpeechState {
     Speaking,
     /// The active utterance is paused and can be resumed.
     Paused,
-    /// The active utterance was interrupted by the OS audio session (for example an incoming
-    /// call or Siri on iOS) and stays paused until an explicit
-    /// [`Speech::resume`](crate::Speech::resume).
-    Interrupted,
 }
 
 /// Errors reported when synthesis cannot start or fails mid-utterance.
@@ -303,9 +259,6 @@ pub enum SpeechEvent {
     Sentence { id: UtteranceId, byte_range: Range<usize> },
     /// Playback of utterance `id` paused.
     Paused { id: UtteranceId },
-    /// Playback of utterance `id` was interrupted by the OS audio session and awaits an explicit
-    /// [`Speech::resume`](crate::Speech::resume).
-    Interrupted { id: UtteranceId },
     /// Playback of utterance `id` resumed from pause.
     Resumed { id: UtteranceId },
     /// Utterance `id` finished speaking.

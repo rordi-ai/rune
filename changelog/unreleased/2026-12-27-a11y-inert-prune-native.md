@@ -1,1 +1,0 @@
-- Accessibility: `El::inert` subtrees are now omitted from the native accessibility tree (macOS, Windows, Linux, Android, iOS), matching web and HTML's `inert` instead of exposing covered content as disabled (#12503).

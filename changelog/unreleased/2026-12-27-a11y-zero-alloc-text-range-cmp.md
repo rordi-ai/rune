@@ -1,1 +1,0 @@
-- Accessibility: added allocation-free `NodeRef::cmp_relative_order` and switched `TextPosition`, `TextRange`, and Windows UIA document/embedded endpoint comparisons off per-comparison `Vec<usize>` ancestor-path allocations (#11645).

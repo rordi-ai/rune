@@ -684,7 +684,6 @@ impl PipelineCache {
 }
 
 pub(crate) struct RenderPipelineInner {
-    pub(crate) device_id: usize,
     pub(crate) raw: Option<Arc<RawRenderPipeline>>,
     pub(crate) layouts: Arc<[Option<BindGroupLayout>]>,
 }
@@ -696,15 +695,10 @@ impl PartialEq for RenderPipeline {
 impl Eq for RenderPipeline {}
 impl RenderPipeline {
     pub(crate) fn new(
-        device_id: usize,
         raw: Option<Arc<RawRenderPipeline>>,
         layouts: Arc<[Option<BindGroupLayout>]>,
     ) -> Self {
-        Self(Arc::new(RenderPipelineInner { device_id, raw, layouts }))
-    }
-    #[inline]
-    pub(crate) fn device_id(&self) -> usize {
-        self.0.device_id
+        Self(Arc::new(RenderPipelineInner { raw, layouts }))
     }
     #[inline]
     pub(crate) fn raw(&self) -> Option<&Arc<RawRenderPipeline>> {
@@ -727,7 +721,6 @@ impl fmt::Debug for RenderPipeline {
 
 #[derive(Clone)]
 pub struct ComputePipeline {
-    pub(crate) device_id: usize,
     pub(crate) raw: Option<Arc<RawComputePipeline>>,
     pub(crate) layouts: Arc<[Option<BindGroupLayout>]>,
 }

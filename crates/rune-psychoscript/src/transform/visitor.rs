@@ -3,16 +3,15 @@
 use std::fmt::Write as _;
 
 use oxc_ast::ast::{
-    AccessorPropertyType, ArrowFunctionExpression, AssignmentTarget, BindingPattern,
-    CallExpression, CatchParameter, Class, ClassElement, Declaration, ExportAllDeclaration,
-    ExportDeclaration, ExportDefaultDeclaration, ExportDefaultDeclarationKind,
-    ExportFromDeclaration, ExportNamedDeclaration, Expression, FormalParameter,
-    FormalParameterRest, Function, ImportDeclaration, ImportDeclarationSpecifier,
+    AccessorPropertyType, ArrowFunctionExpression, CallExpression, CatchParameter, Class,
+    ClassElement, Declaration, ExportAllDeclaration, ExportDeclaration, ExportDefaultDeclaration,
+    ExportDefaultDeclarationKind, ExportFromDeclaration, ExportNamedDeclaration,
+    FormalParameter, FormalParameterRest, Function, ImportDeclaration, ImportDeclarationSpecifier,
     ImportOrExportKind, JSXElement, JSXFragment, MethodDefinitionType, NewExpression,
-    PropertyDefinitionType, Statement, TSAsExpression, TSClassImplements, TSExportAssignment,
+    PropertyDefinitionType, Statement, TSAsExpression, TSExportAssignment,
     TSInstantiationExpression, TSNamespaceExportDeclaration, TSNonNullExpression,
-    TSSatisfiesExpression, TSType, TSTypeAnnotation, TSTypeAssertion, TSTypeParameterDeclaration,
-    TSTypeParameterInstantiation, TaggedTemplateExpression, VariableDeclarator,
+    TSSatisfiesExpression, TSTypeAnnotation, TSTypeAssertion, TaggedTemplateExpression,
+    VariableDeclarator,
 };
 use oxc_ast_visit::{Visit, walk};
 use oxc_span::GetSpan;
@@ -22,7 +21,7 @@ use super::text::{
     collect_binding_names, export_name_str, needs_asi_semicolon, prop_access, str_lit,
     write_js_string_literal,
 };
-use super::{Collector, MAX_NESTING, esm_member, jsx};
+use super::{Collector, esm_member, jsx};
 
 macro_rules! erase_and_walk {
     ($lt:lifetime; $($visit:ident($ty:ident) => $walk:ident [$($field:ident),+]);+ $(;)?) => {
@@ -49,7 +48,7 @@ macro_rules! visit_type_op {
 
 impl<'a> Visit<'a> for Collector<'_> {
     fn visit_statement(&mut self, it: &Statement<'a>) {
-        if !self.enter_depth(it.span()) {
+        if self.error.is_some() {
             return;
         }
         let guard_asi = matches!(
@@ -60,93 +59,12 @@ impl<'a> Visit<'a> for Collector<'_> {
                 | Statement::ThrowStatement(_)
         );
         walk::walk_statement(self, it);
-        if self.error.is_none() && guard_asi {
+        if guard_asi {
             let end = it.span().end as usize;
             if needs_asi_semicolon(self.source, end) {
                 self.insert_semicolon(end);
             }
         }
-        self.leave_depth();
-    }
-
-    fn visit_expression(&mut self, mut it: &Expression<'a>) {
-        let mut steps = 0u32;
-        loop {
-            if self.error.is_some() {
-                return;
-            }
-            if self.depth.saturating_add(steps) >= MAX_NESTING {
-                self.reject_nesting(it.span());
-                return;
-            }
-            match it {
-                Expression::StaticMemberExpression(m) => {
-                    it = &m.object;
-                    steps += 1;
-                }
-                Expression::PrivateFieldExpression(m) => {
-                    it = &m.object;
-                    steps += 1;
-                }
-                Expression::ParenthesizedExpression(p) => {
-                    it = &p.expression;
-                    steps += 1;
-                }
-                Expression::TSAsExpression(a) => {
-                    self.erase_keyword_between(
-                        a.expression.span().end as usize,
-                        a.type_annotation.span().start as usize,
-                        "as",
-                        a.span.end as usize,
-                    );
-                    it = &a.expression;
-                    steps += 1;
-                }
-                Expression::TSSatisfiesExpression(s) => {
-                    self.erase_keyword_between(
-                        s.expression.span().end as usize,
-                        s.type_annotation.span().start as usize,
-                        "satisfies",
-                        s.span.end as usize,
-                    );
-                    it = &s.expression;
-                    steps += 1;
-                }
-                Expression::TSNonNullExpression(n) => {
-                    let end = n.span.end as usize;
-                    if end > 0 && self.source.as_bytes().get(end - 1) == Some(&b'!') {
-                        self.erase_range(end - 1, end);
-                    }
-                    it = &n.expression;
-                    steps += 1;
-                }
-                Expression::TSInstantiationExpression(i) => {
-                    self.erase(i.type_arguments.span);
-                    it = &i.expression;
-                    steps += 1;
-                }
-                _ => break,
-            }
-        }
-        self.depth += steps + 1;
-        walk::walk_expression(self, it);
-        self.depth -= steps + 1;
-    }
-
-    fn visit_binding_pattern(&mut self, it: &BindingPattern<'a>) {
-        if !self.enter_depth(it.span()) {
-            return;
-        }
-        walk::walk_binding_pattern(self, it);
-        self.leave_depth();
-    }
-
-    fn visit_assignment_target(&mut self, it: &AssignmentTarget<'a>) {
-        if !self.enter_depth(it.span()) {
-            return;
-        }
-        walk::walk_assignment_target(self, it);
-        self.leave_depth();
     }
 
     fn visit_declaration(&mut self, it: &Declaration<'a>) {
@@ -156,14 +74,6 @@ impl<'a> Visit<'a> for Collector<'_> {
     }
 
     fn visit_ts_type_annotation(&mut self, _it: &TSTypeAnnotation<'a>) {}
-
-    fn visit_ts_type(&mut self, _it: &TSType<'a>) {}
-
-    fn visit_ts_type_parameter_declaration(&mut self, _it: &TSTypeParameterDeclaration<'a>) {}
-
-    fn visit_ts_type_parameter_instantiation(&mut self, _it: &TSTypeParameterInstantiation<'a>) {}
-
-    fn visit_ts_class_implements(&mut self, _it: &TSClassImplements<'a>) {}
 
     fn visit_ts_namespace_export_declaration(&mut self, it: &TSNamespaceExportDeclaration<'a>) {
         self.erase_stmt(it.span);

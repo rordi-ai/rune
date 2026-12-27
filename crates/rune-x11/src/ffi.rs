@@ -76,8 +76,7 @@ pub(crate) struct XcbLib {
 }
 
 // SAFETY: `XcbLib` stores immutable function pointers resolved from a process-lifetime `dlopen`
-// handle; `libxcb.so.1` is thread-safe across concurrent calls except `xcb_connect`, which
-// callers must serialize via `conn::with_connect_lock` (for `libXau`'s `XauFileName`).
+// handle; `libxcb.so.1` is thread-safe across concurrent calls.
 unsafe impl Send for XcbLib {}
 // SAFETY: See above.
 unsafe impl Sync for XcbLib {}

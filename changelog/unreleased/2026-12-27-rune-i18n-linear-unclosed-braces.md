@@ -1,1 +1,0 @@
-- `rune-i18n`: advance past rejected `}` in `template::placeholder`, stop `parse_double_brace` on `{`/`,`, and lazily memoize ICU branch-brace matches after malformed blocks to eliminate `O(N²)` rescans on unclosed braces.

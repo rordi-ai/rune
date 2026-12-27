@@ -27,6 +27,7 @@ use rune_objc::{
 };
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::ptr::{self, NonNull};
+use std::sync::{Mutex, PoisonError};
 
 /// `AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation`.
 const NOTIFY_OTHERS_ON_DEACTIVATION: usize = 1;
@@ -56,6 +57,11 @@ unsafe extern "C" {
 /// Whether this backend can open real OS audio devices.
 pub(super) const IS_SUPPORTED: bool = true;
 
+/// Reference count of live iOS `AudioOutput` sinks holding a playback session activation.
+/// Serialized by a mutex so activation and final deactivation cannot interleave across opens,
+/// rebinds, and drops.
+static ACTIVE_PLAYBACK_SESSIONS: Mutex<usize> = Mutex::new(0);
+
 struct IosSessionInfo {
     timing: CoreAudioOutputTiming,
     output_channels: u16,
@@ -70,7 +76,9 @@ struct IosSessionLease {
 
 impl Drop for IosSessionLease {
     fn drop(&mut self) {
-        let mut active = rune_core::ios_audio_session::lock();
+        let mut active = ACTIVE_PLAYBACK_SESSIONS
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
         *active = active.saturating_sub(1);
         if *active == 0 {
             deactivate_playback_session();
@@ -281,7 +289,9 @@ fn deactivate_playback_session() {
 fn activate_and_query_session(
     spec: &ReopenSpec,
 ) -> Result<(IosSessionInfo, IosSessionLease), AudioOutputError> {
-    let mut active = rune_core::ios_audio_session::lock();
+    let mut active = ACTIVE_PLAYBACK_SESSIONS
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner);
     let info = autoreleasepool(|| {
         let cls = lookup_class(c"AVAudioSession").ok_or_else(|| {
             AudioOutputError::OpenFailed("AVAudioSession class is unavailable".to_owned())
@@ -351,7 +361,9 @@ fn activate_and_query_session(
 /// down the live `AudioQueue` first. Returns `true` if iOS granted activation and `false` if
 /// another higher-priority session still holds audio (so the caller can remain `Interrupted`).
 pub(super) fn try_reactivate_session() -> bool {
-    let _active = rune_core::ios_audio_session::lock();
+    let _active = ACTIVE_PLAYBACK_SESSIONS
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner);
     autoreleasepool(|| {
         let Some(cls) = lookup_class(c"AVAudioSession") else {
             return false;

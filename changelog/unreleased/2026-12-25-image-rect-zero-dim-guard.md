@@ -1,1 +1,0 @@
-- `rune-image`: guard `place::image_rect` against zero `source` dimensions, non-positive or non-finite `node` rects, and scale overflow so it returns a finite empty rect instead of `NaN`/`±inf` (#12051).

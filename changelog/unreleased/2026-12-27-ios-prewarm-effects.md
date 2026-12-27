@@ -1,1 +1,0 @@
-- iOS: `App::prewarm_effects` and `App::prewarm_shaders` are now forwarded through `PreparedIosApp` into the iOS renderer so requested effect and shader pipelines warm in the background instead of compiling on first use. Fixes #12204.

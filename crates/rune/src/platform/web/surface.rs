@@ -204,7 +204,7 @@ impl Running {
             self.embedded,
             self.document,
             self.input.fit_height,
-            self.draw.mode().allows_pinch_zoom(),
+            matches!(self.draw, super::gpu::Draw::Gpu(_)),
         )
     }
 
@@ -283,14 +283,13 @@ impl Running {
                 prev_device_scale,
                 base_scale,
             );
-        let Some(geom) = web_math::viewport_keyboard::resolve_web_surface_geometry_for_mode(
+        let Some(geom) = web_math::viewport_keyboard::resolve_web_surface_geometry(
             normalized_reported,
             css_rect,
             base_scale,
             self.input.pinch_scale,
             self.pinch_zoom_eligible(),
             max_dim,
-            self.draw.mode(),
         ) else {
             let was_suspended = self.suspended;
             self.suspended = true;

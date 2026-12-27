@@ -122,7 +122,7 @@ mod apple {
         }))
         .is_err()
         {
-            rune_core::eprintln_lossy!("rune: iOS wake timer handler panicked");
+            eprintln!("rune: iOS wake timer handler panicked");
         }
     }
 
@@ -139,7 +139,7 @@ mod apple {
         }))
         .is_err()
         {
-            rune_core::eprintln_lossy!("rune: iOS wake timer cancel handler panicked");
+            eprintln!("rune: iOS wake timer cancel handler panicked");
         }
     }
 

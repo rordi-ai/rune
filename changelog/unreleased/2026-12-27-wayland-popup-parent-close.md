@@ -1,1 +1,0 @@
-- Linux (Wayland): automatically destroy child `xdg_popup` surfaces in topmost-first order before a parent window is hidden, released, or closed, even when `PopupHost::handle_parent_closed` is not called in `App::on_close` (#11502).

@@ -22,10 +22,8 @@ use self::cache::{
 };
 pub(super) use self::cache::plan_cache_slot;
 pub(super) use self::numbers::{DecimalCursor, format_uniform_gutter_numbers, uniform_gutter_num_range};
-#[cfg(test)]
-use super::wrap_rows::line_metrics_per_logical_line_uncached;
 use super::wrap_rows::{
-    CachedLineMetrics, line_metrics_per_logical_line_uncached_with, line_metrics_per_logical_line_with,
+    CachedLineMetrics, line_metrics_per_logical_line, line_metrics_per_logical_line_uncached,
 };
 use super::{resolve_gutter_digits, resolve_gutter_width_with_folds};
 use crate::code_editor::fold::{FoldByteMap, FoldMap, FoldMarker};
@@ -114,7 +112,6 @@ pub(in crate::code_editor) struct GutterOptions<'a> {
     pub(in crate::code_editor) wrap_width: Option<f32>,
     pub(in crate::code_editor) wrap_pending: bool,
     pub(in crate::code_editor) wrap_anywhere: bool,
-    pub(in crate::code_editor) word_break: rune::WordBreak,
     pub(in crate::code_editor) line_starts: Option<&'a [usize]>,
     pub(in crate::code_editor) format_numbers: bool,
 }
@@ -353,7 +350,6 @@ impl GutterPlan {
                 wrap_width,
                 wrap_pending: false,
                 wrap_anywhere: false,
-                word_break: rune::WordBreak::Normal,
                 line_starts: None,
                 format_numbers,
             },
@@ -443,9 +439,9 @@ impl GutterPlan {
 
             let wrap_width = opts.wrap_width.filter(|&w| w > 0.0 && w.is_finite());
             if secure {
-                line_metrics_per_logical_line_uncached_with(display_text, vis_count, style, wrap_width, opts.wrap_anywhere, opts.word_break, measure_starts)
+                line_metrics_per_logical_line_uncached(display_text, vis_count, style, wrap_width, opts.wrap_anywhere, measure_starts)
             } else {
-                line_metrics_per_logical_line_with(display_text, vis_count, style, wrap_width, opts.wrap_anywhere, opts.word_break, measure_starts)
+                line_metrics_per_logical_line(display_text, vis_count, style, wrap_width, opts.wrap_anywhere, measure_starts)
             }
         };
         let default_h = line_metrics.default_row_height();

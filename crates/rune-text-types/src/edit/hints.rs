@@ -372,8 +372,7 @@ pub fn certify_edit_hint_shape(ptr: usize, len: usize, content_hash: u64, shape_
 
 #[doc(hidden)]
 pub fn hint_content_hash(content: &str) -> Option<u64> {
-    let hash = lookup_edit_hint(content)?.content_hash();
-    (hash == fx_hash_bytes(content.as_bytes())).then_some(hash)
+    lookup_edit_hint(content).map(EditHint::content_hash)
 }
 
 #[doc(hidden)]
@@ -435,7 +434,3 @@ pub fn common_end(a: &[u8], b: &[u8]) -> usize {
     while at + 4096 <= n && a[a.len() - at - 4096..a.len() - at] == b[b.len() - at - 4096..b.len() - at] { at += 4096; }
     at + a[..a.len() - at].iter().rev().zip(b[..b.len() - at].iter().rev()).take(n - at).take_while(|(x, y)| x == y).count()
 }
-
-#[cfg(test)]
-#[path = "hints_tests.rs"]
-mod tests;

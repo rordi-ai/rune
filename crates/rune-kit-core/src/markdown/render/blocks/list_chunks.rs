@@ -115,8 +115,7 @@ impl Renderer<'_> {
                 return None;
             }
             let (src_n, diff_n, inner_task_n) = item_counts(item, ipre);
-            let item_num = self.list_item_number(ctx.start, k, item_task_idx);
-            self.flow.set(self.list_item_flow(ctx.saved_flow, ctx.indent, item_num, k, task, false));
+            self.flow.set(self.list_item_flow(ctx.saved_flow, ctx.indent, ctx.start, k, task, false));
             let gap_mt = list_item_gap(self.s, ctx.items, k);
             let item_dir = ipre.map_or_else(|| dirs.of_slice(item), memo::PreItem::dir);
             let row_digest = self.settled_list_item_digest(
@@ -129,7 +128,7 @@ impl Renderer<'_> {
                 gap_mt,
                 ctx.indent,
                 item_dir,
-                item_num,
+                ctx.start,
                 task.map(|(state, _)| state),
                 ctx.set_size,
             )?;
@@ -208,8 +207,7 @@ impl Renderer<'_> {
             let task_idx = self.next_task.get();
             self.next_task.set(task_idx + 1);
             let task = if is_deep_tail { None } else { self.task_at(task_idx).flatten() };
-            let item_num = if is_deep_tail { None } else { self.list_item_number(ctx.start, k, task_idx) };
-            let flow = self.list_item_flow(ctx.saved_flow, ctx.indent, item_num, k, task, is_deep_tail);
+            let flow = self.list_item_flow(ctx.saved_flow, ctx.indent, ctx.start, k, task, is_deep_tail);
             self.flow.set(flow);
             let item_dir = ipre.map_or_else(|| dirs.of_slice(item), memo::PreItem::dir);
             let task_memo_ok = task.is_none() || self.on_task.is_none() || self.tasks_read_only;
@@ -227,7 +225,7 @@ impl Renderer<'_> {
                     gap_mt,
                     ctx.indent,
                     item_dir,
-                    item_num,
+                    ctx.start,
                     task.map(|(state, _)| state),
                     ctx.set_size,
                 ) {
@@ -258,7 +256,7 @@ impl Renderer<'_> {
                         debug_assert_eq!(self.next_diff.get(), diff_at + diff_n);
                         debug_assert_eq!(self.next_task.get(), task_at + task_n);
                         self.finish_list_item(
-                            item_num, k, ctx.indent, &mut local_space, gap_mt, item, body,
+                            ctx.start, k, ctx.indent, &mut local_space, gap_mt, item, body,
                             item_dir, task, false, ctx.set_size,
                         )
                     });
@@ -286,7 +284,7 @@ impl Renderer<'_> {
                 None,
             );
             let item_el = self.finish_list_item(
-                item_num, k, ctx.indent, space, gap_mt, item, body, item_dir, task, is_deep_tail,
+                ctx.start, k, ctx.indent, space, gap_mt, item, body, item_dir, task, is_deep_tail,
                 ctx.set_size,
             );
             leaf = leaf.child(item_el);

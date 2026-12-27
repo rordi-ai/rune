@@ -320,7 +320,7 @@ fn macos_target_seam_sets_srgb_and_device_rgb_nscolor_only_when_window_is_opaque
     {
         let applied = win.color.borrow();
         let applied = applied.as_deref().expect("opaque window must receive NSColor");
-        let space = applied.color_space().expect("sRGB NSColor must have a color space");
+        let space = applied.color_space();
         assert!(
             space.is_equal(Some(NSColorSpace::srgb().as_any_object()))
                 || space.is_equal(Some(NSColorSpace::extended_srgb().as_any_object())),
@@ -339,8 +339,7 @@ fn macos_target_seam_sets_srgb_and_device_rgb_nscolor_only_when_window_is_opaque
     {
         let applied = win.color.borrow();
         let applied = applied.as_deref().expect("unmanaged opaque window must receive NSColor");
-        let space = applied.color_space().expect("device RGB NSColor must have a color space");
-        assert!(space.is_equal(Some(NSColorSpace::device_rgb().as_any_object())));
+        assert!(applied.color_space().is_equal(Some(NSColorSpace::device_rgb().as_any_object())));
         let [r, g, b, a] = rgba_of(applied);
         assert!((r - f64::from(dark[0])).abs() < 1e-6);
         assert!((g - f64::from(dark[1])).abs() < 1e-6);
@@ -355,8 +354,7 @@ fn macos_target_seam_sets_srgb_and_device_rgb_nscolor_only_when_window_is_opaque
     {
         let applied = win.color.borrow();
         let applied = applied.as_deref().expect("wide-color opaque window must receive NSColor");
-        let space = applied.color_space().expect("extended sRGB NSColor must have a color space");
-        assert!(space.is_equal(Some(NSColorSpace::extended_srgb().as_any_object())));
+        assert!(applied.color_space().is_equal(Some(NSColorSpace::extended_srgb().as_any_object())));
         let [r, g, b, _] = rgba_of(applied);
         assert!((r - f64::from(wide[0])).abs() < 1e-6);
         assert!((g - f64::from(wide[1])).abs() < 1e-6);

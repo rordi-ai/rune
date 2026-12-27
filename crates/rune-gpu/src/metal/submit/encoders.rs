@@ -57,7 +57,7 @@ impl Shared {
         let total = BLIT_ENCODERS_CREATED.fetch_add(1, Ordering::Relaxed) + 1;
         let device = self.blit_encoders.fetch_add(1, Ordering::Relaxed) + 1;
         if gpu_log_enabled() {
-            rune_core::eprintln_lossy!("rune: metal blit encoder #{total} ({reason}, device #{device})");
+            eprintln!("rune: metal blit encoder #{total} ({reason}, device #{device})");
         }
     }
 
@@ -89,29 +89,24 @@ impl Shared {
         Some(blit)
     }
 
-    #[allow(unsafe_code)]
-    pub(in super::super) unsafe fn blit_encoder(
+    pub(in super::super) fn blit_encoder(
         &self,
         cb: &MTLCommandBuffer,
         reason: &'static str,
     ) -> Option<Obj<MTLBlitCommandEncoder>> {
-        // SAFETY: Caller guarantees `cb` is uncommitted and has no active encoder.
-        self.make_blit_encoder(reason, || unsafe { cb.blit_command_encoder() })
+        self.make_blit_encoder(reason, || cb.blit_command_encoder())
     }
 
-    #[allow(unsafe_code)]
-    pub(in super::super) unsafe fn blit_encoder_with_descriptor(
+    pub(in super::super) fn blit_encoder_with_descriptor(
         &self,
         cb: &MTLCommandBuffer,
         d: &MTLBlitPassDescriptor,
         reason: &'static str,
     ) -> Option<Obj<MTLBlitCommandEncoder>> {
-        // SAFETY: Caller guarantees `cb` is uncommitted with no active encoder and `d` is valid.
-        self.make_blit_encoder(reason, || unsafe { cb.blit_command_encoder_with_descriptor(d) })
+        self.make_blit_encoder(reason, || cb.blit_command_encoder_with_descriptor(d))
     }
 
-    #[allow(unsafe_code)]
-    pub(in super::super) unsafe fn clear_encoder(
+    pub(in super::super) fn clear_encoder(
         &self,
         cb: &MTLCommandBuffer,
         d: &MTLRenderPassDescriptor,
@@ -119,13 +114,11 @@ impl Shared {
         try_create!(
             self,
             CLEAR_ENCODER,
-            // SAFETY: Caller guarantees `cb` is uncommitted with no active encoder and `d` is valid.
-            unsafe { cb.render_command_encoder(d) }
+            cb.render_command_encoder(d)
         )
     }
 
-    #[allow(unsafe_code)]
-    pub(in super::super) unsafe fn render_encoder(
+    pub(in super::super) fn render_encoder(
         &self,
         cb: &MTLCommandBuffer,
         d: &MTLRenderPassDescriptor,
@@ -133,13 +126,11 @@ impl Shared {
         try_create!(
             self,
             RENDER_ENCODER,
-            // SAFETY: Caller guarantees `cb` is uncommitted with no active encoder and `d` is valid.
-            unsafe { cb.render_command_encoder(d) }
+            cb.render_command_encoder(d)
         )
     }
 
-    #[allow(unsafe_code)]
-    pub(in super::super) unsafe fn compute_encoder(
+    pub(in super::super) fn compute_encoder(
         &self,
         cb: &MTLCommandBuffer,
         d: &MTLComputePassDescriptor,
@@ -147,8 +138,7 @@ impl Shared {
         try_create!(
             self,
             COMPUTE_ENCODER,
-            // SAFETY: Caller guarantees `cb` is uncommitted with no active encoder and `d` is valid.
-            unsafe { cb.compute_command_encoder_with_descriptor(d) }
+            cb.compute_command_encoder_with_descriptor(d)
         )
     }
 
@@ -191,11 +181,7 @@ impl Shared {
             let Some(cb) = oldest else {
                 break;
             };
-            #[allow(unsafe_code)]
-            // SAFETY: Every command buffer in `st.retire` was already committed by `commit_pending`.
-            unsafe {
-                cb.wait_until_completed();
-            }
+            cb.wait_until_completed();
             if !completed(cb) {
                 break;
             }
@@ -204,15 +190,10 @@ impl Shared {
 
     /// Signals `value` on the shared event, commits `cb`, and tracks `cb` with its unretained
     /// resources until Metal marks `cb` completed.
-    #[allow(unsafe_code)]
     pub(in super::super) fn commit_pending(&self, st: &mut State, mut pending: Pending) {
         pending.keep.stamp_submit_with_pool(pending.value, Some(&self.pool));
-        // SAFETY: `pending.cb` is uncommitted with all encoders already ended, and `self.event`
-        // belongs to the same Metal device.
-        unsafe {
-            pending.cb.encode_signal_event(&self.event, pending.value);
-            pending.cb.commit();
-        }
+        pending.cb.encode_signal_event(&self.event, pending.value);
+        pending.cb.commit();
         let value = pending.value;
         st.retire.push_back(pending);
         self.trim.record_submit(value);
@@ -274,13 +255,11 @@ impl Shared {
         self.commit_standalone(st, cb, keep);
     }
 
-    #[allow(unsafe_code)]
     pub(in super::super) fn commit_uploads(&self, st: &mut State) {
         let Some(Uploads { blit, cb, keep }) = st.uploads.take() else {
             return;
         };
-        // SAFETY: `Uploads` exclusively owns this active blit encoder and ends it once before commit.
-        unsafe { blit.end_encoding() };
+        blit.end_encoding();
         self.commit_standalone(st, cb, keep);
         self.trim.seal_upload_submit(st.last);
     }
@@ -380,11 +359,7 @@ impl Shared {
                 if !blocked_on_external {
                     for p in &st.retire {
                         if p.value <= target && !completed(&p.cb) {
-                            #[allow(unsafe_code)]
-                            // SAFETY: Every command buffer in `st.retire` was already committed.
-                            unsafe {
-                                p.cb.wait_until_completed();
-                            }
+                            p.cb.wait_until_completed();
                         }
                     }
                 }
@@ -544,9 +519,7 @@ impl Shared {
                 self.fail_locked(st, "Metal could not create a command buffer");
                 return;
             };
-            #[allow(unsafe_code)]
-            // SAFETY: `cb` was just created above and has no active encoder.
-            let Some(blit) = (unsafe { self.blit_encoder(&cb, reason) }) else {
+            let Some(blit) = self.blit_encoder(&cb, reason) else {
                 drop(cb);
                 self.fail_locked(st, "Metal could not create a blit encoder");
                 return;

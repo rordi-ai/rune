@@ -106,9 +106,6 @@ fn should_terminate() -> usize {
 
 fn terminate_reply() -> usize {
     let reason = current_quit_reason();
-    if let Some(code) = super::nested::on_should_terminate(reason) {
-        return code;
-    }
     let effects = request::send(ConsentEvent::OsQuitRequested {
         has_hooks: request::has_mac_terminate_hooks(),
         quitting: super::quitting(),

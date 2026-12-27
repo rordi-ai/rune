@@ -7,6 +7,7 @@
 //! reports whether a Rune drop target claimed the drop so `bridge.js` falls back to focused
 //! text-field paste only when no drop target claimed it.
 
+use crate::platform::web::app::WebAppExt as _;
 use std::sync::Arc;
 use wasm_bindgen::{JsValue, prelude::*};
 use rune_window::window::Window;
@@ -81,9 +82,9 @@ fn claim_drop_handles(files: &rune_json::Value) -> Vec<FileHandle> {
 
 impl Running {
     fn commit_drop_frame(&mut self, window: &Arc<Window>) {
-        self.commit_event_frame();
+        self.app.frame(0.0);
         if self.app.rt().files_held() {
-            self.commit_event_frame();
+            self.app.frame(0.0);
         }
         self.commit_requests(window);
         self.sync_input(false);

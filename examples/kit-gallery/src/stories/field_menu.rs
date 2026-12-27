@@ -18,8 +18,7 @@ fn map_entries(entries: &[PopupEntry], live: bool, open_sub: Option<&str>) -> Ve
                 let id = item.id().to_owned();
                 let mut row_item = MenuItem::new(item.title())
                     .key(["fm-", id.as_str()].concat())
-                    .disabled(!item.is_enabled())
-                    .danger(item.is_destructive());
+                    .disabled(!item.is_enabled());
                 if item.is_checked() {
                     row_item = row_item.checked(true);
                 }

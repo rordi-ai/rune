@@ -11,32 +11,26 @@
     pub unless_visible: bool,
     /// Glide there on the scroll spring rather than jump.
     pub animated: bool,
-    /// Also scroll every enclosing ancestor scroll viewport beyond the nearest one.
-    pub all_ancestors: bool,
 }
 
 impl ScrollReveal {
     pub fn into_view(scope: Option<String>, key: String) -> Self {
-        ScrollReveal { scope, key, highlight: None, center: false, unless_visible: false, animated: false, all_ancestors: false }
-    }
-
-    pub fn into_view_all(scope: Option<String>, key: String) -> Self {
-        ScrollReveal { scope, key, highlight: None, center: false, unless_visible: false, animated: false, all_ancestors: true }
+        ScrollReveal { scope, key, highlight: None, center: false, unless_visible: false, animated: false }
     }
 
     pub fn center(scope: Option<String>, key: String, animated: bool) -> Self {
-        ScrollReveal { scope, key, highlight: None, center: true, unless_visible: false, animated, all_ancestors: false }
+        ScrollReveal { scope, key, highlight: None, center: true, unless_visible: false, animated }
     }
 
     pub fn center_unless_visible(scope: Option<String>, key: String, animated: bool) -> Self {
-        ScrollReveal { scope, key, highlight: None, center: true, unless_visible: true, animated, all_ancestors: false }
+        ScrollReveal { scope, key, highlight: None, center: true, unless_visible: true, animated }
     }
 
     pub fn center_highlight(scope: Option<String>, row: String, highlight: String, animated: bool) -> Self {
-        ScrollReveal { scope, key: row, highlight: Some(highlight), center: true, unless_visible: false, animated, all_ancestors: false }
+        ScrollReveal { scope, key: row, highlight: Some(highlight), center: true, unless_visible: false, animated }
     }
 
     pub fn center_highlight_unless_visible(scope: Option<String>, row: String, highlight: String, animated: bool) -> Self {
-        ScrollReveal { scope, key: row, highlight: Some(highlight), center: true, unless_visible: true, animated, all_ancestors: false }
+        ScrollReveal { scope, key: row, highlight: Some(highlight), center: true, unless_visible: true, animated }
     }
 }

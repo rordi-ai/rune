@@ -78,8 +78,6 @@ rune_x11::atom_manager! {
         XdndStatus,
         XdndActionPrivate,
         XdndActionCopy,
-        XdndActionMove,
-        XdndActionLink,
         XdndSelection,
         XdndFinished,
         XdndTypeList,

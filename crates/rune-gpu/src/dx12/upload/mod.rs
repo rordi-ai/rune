@@ -11,7 +11,6 @@ mod ring;
 #[cfg(test)]
 mod ring_tests;
 mod texture;
-mod validate;
 mod zero;
 
 pub use resource::Dx12Buffer;

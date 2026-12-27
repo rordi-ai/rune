@@ -68,8 +68,6 @@ pub use store::LayoutStore;
 pub use store::ParkedSlotLayout;
 #[doc(hidden)]
 pub use store::PrevBoxesCursor;
-#[doc(hidden)]
-pub use store::RehydrateSlot;
 pub use store::SlotChildIter;
 pub use store::SlotId;
 pub use store::StorageStats;

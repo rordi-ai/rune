@@ -290,11 +290,10 @@ impl AudioInputStream {
     pub fn open(config: AudioInputConfig) -> Result<Self, AudioInputError> {
         let validated = config.validate()?;
         let device_id = validated.device_id.clone();
-        let loopback = validated.loopback;
         let sample_rate = validated.sample_rate;
         let channels = validated.channels;
         let shared = SharedInput::new(validated);
-        let handle = platform::open_stream(&shared, device_id.as_deref(), sample_rate, channels, loopback)?;
+        let handle = platform::open_stream(&shared, device_id.as_deref(), sample_rate, channels)?;
         *lock(&shared.backend) = Some(handle);
         if shared.is_stopped()
             && let Some(handle) = lock(&shared.backend).take()
@@ -324,10 +323,6 @@ impl AudioInputStream {
                     return;
                 }
             };
-            if validated.loopback {
-                callback(Err(AudioInputError::Unsupported));
-                return;
-            }
             let device_id = validated.device_id.clone();
             let sample_rate = validated.sample_rate;
             let channels = validated.channels;

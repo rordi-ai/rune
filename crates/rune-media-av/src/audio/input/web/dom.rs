@@ -339,7 +339,6 @@ pub(crate) fn open_stream(
     _device_id: Option<&str>,
     _sample_rate: u32,
     _channels: u16,
-    _loopback: bool,
 ) -> Result<PlatformHandle, AudioInputError> {
     Err(AudioInputError::Unsupported)
 }

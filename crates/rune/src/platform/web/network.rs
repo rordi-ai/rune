@@ -76,7 +76,6 @@ fn on_network_change(running: &Weak<RefCell<Option<super::Running>>>, wake: &dyn
     let Some(cell) = running.upgrade() else {
         return;
     };
-    let _web_turn = rune_window::platform::web::enter_web_external_turn();
     let Ok(mut guard) = cell.try_borrow_mut() else {
         return;
     };

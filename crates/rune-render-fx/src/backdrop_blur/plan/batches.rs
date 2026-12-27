@@ -163,9 +163,6 @@ fn summarize_gap_inner<const INDEXED: bool>(
                 }
                 Some(LayerStep::Inline) => idx += 1,
                 Some(LayerStep::Composite { end: layer_end, bounds: lb }) if layer_end >= idx => {
-                    if !rect_is_finite(lb) {
-                        return IndexedGap::barrier(start, end);
-                    }
                     if lb[2] > lb[0] && lb[3] > lb[1] {
                         record_write(idx, lb);
                     }
@@ -219,9 +216,6 @@ fn scan_gap_range(
                 }
                 Some(LayerStep::Inline) => idx += 1,
                 Some(LayerStep::Composite { end: layer_end, bounds: lb }) if layer_end >= idx => {
-                    if !rect_is_finite(lb) {
-                        return true;
-                    }
                     if lb[2] > lb[0] && lb[3] > lb[1] && rects_overlap(lb, region_px) {
                         return true;
                     }

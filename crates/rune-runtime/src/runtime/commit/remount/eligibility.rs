@@ -121,6 +121,7 @@ fn has_nested_any(
         && list_node.path == path
         && !list_node.hidden()
         && list_node.virtual_list()
+        && (list_node.growth.is_some() || !v.uses_growth_rows())
         && list_node.scroll.is_none())
     {
         return Some(RemountBlocker::ListNode);

@@ -33,8 +33,6 @@ mod model;
 )))]
 mod unsupported;
 mod utf16;
-#[cfg(any(target_os = "macos", target_os = "ios", test))]
-mod voice_catalog;
 #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
 mod web;
 #[cfg(target_os = "windows")]
@@ -46,8 +44,6 @@ mod fake_tests;
 mod machine_tests;
 #[cfg(test)]
 mod utf16_tests;
-#[cfg(test)]
-mod voice_catalog_tests;
 
 use std::ops::Range;
 use std::sync::Arc;
@@ -58,8 +54,7 @@ use crate::machine::{SpeechBackend, SpeechEngine, SpeechSink};
 
 pub use crate::fake::{FakeSpeech, FakeUtterance};
 pub use crate::model::{
-    MAX_UTTERANCE_BYTES, SpeechAudioSession, SpeechError, SpeechEvent, SpeechOptions, SpeechState,
-    SpeechVoice,
+    MAX_UTTERANCE_BYTES, SpeechError, SpeechEvent, SpeechOptions, SpeechState, SpeechVoice,
     SpeechVoiceQuality, UtteranceId,
 };
 
@@ -136,31 +131,11 @@ impl Speech {
 
     /// Returns the currently known platform voice catalog.
     ///
-    /// On macOS and iOS, [`Self::new`] lists voices on a background thread and emits
-    /// [`SpeechEvent::VoicesChanged`] when ready; this returns an empty slice until that initial
-    /// listing finishes. Use [`Self::voices_loaded`] to distinguish a pending initial listing from
-    /// an empty installed catalog.
-    ///
     /// On Linux (SSIP) and Windows (SAPI 5), the first call lazily starts or connects to the
     /// platform speech service and may block the calling thread briefly while loading the initial
     /// voice list. Call [`Self::refresh_voices`] to request an asynchronous refresh later.
     pub fn voices(&self) -> Arc<[SpeechVoice]> {
         self.owner.engine.voices()
-    }
-
-    /// Returns `true` once the initial platform voice catalog listing has completed (including
-    /// when zero voices are installed or speech is unavailable).
-    ///
-    /// This check never blocks. On macOS and iOS it starts `false` while the background listing
-    /// started by [`Self::new`] is running, flips to `true` before [`SpeechEvent::VoicesChanged`]
-    /// is emitted, and stays `true` during subsequent [`Self::refresh_voices`] calls while the
-    /// previous catalog remains readable. On Linux (SSIP) and Windows (SAPI 5) it returns `false`
-    /// until the first lazy connect (triggered by [`Self::voices`], [`Self::refresh_voices`],
-    /// [`Self::is_available`], or [`Self::speak`]) finishes. On web, unsupported targets, and a
-    /// default [`FakeSpeech`], it returns `true` (browsers may still emit
-    /// [`SpeechEvent::VoicesChanged`] later as voices populate).
-    pub fn voices_loaded(&self) -> bool {
-        self.owner.engine.voices_loaded()
     }
 
     /// Requests a refresh of the platform voice catalog.
@@ -183,7 +158,7 @@ impl Speech {
         self.owner.engine.pause();
     }
 
-    /// Resumes the active utterance if it is currently paused or interrupted.
+    /// Resumes the active utterance if it is currently paused.
     pub fn resume(&self) {
         self.owner.engine.resume();
     }
@@ -213,11 +188,6 @@ impl Speech {
     /// Returns `true` when the active utterance is paused.
     pub fn is_paused(&self) -> bool {
         self.state() == SpeechState::Paused
-    }
-
-    /// Returns `true` when the active utterance was interrupted by the OS audio session.
-    pub fn is_interrupted(&self) -> bool {
-        self.state() == SpeechState::Interrupted
     }
 
     /// Returns `true` when an utterance is active (either speaking or paused).

@@ -384,8 +384,7 @@ impl RuntimeCore {
         }
         let mut obs_tx = crate::Tx::default();
         let (mut dirty, mut shared, mut visible_dirty) = (false, false, false);
-        let mut taken = self.take_action_queue().into_vec();
-        for q in taken.drain(..) {
+        for q in std::mem::take(&mut self.frame.queue) {
             let is_visible = matches!(
                 q.action,
                 crate::runtime::Action::VisibleRows(..)
@@ -408,7 +407,6 @@ impl RuntimeCore {
                 self.frame.queue.push_queued(q);
             }
         }
-        self.recycle_action_vec(taken);
         if shared {
             app.notify_state_changed();
         }

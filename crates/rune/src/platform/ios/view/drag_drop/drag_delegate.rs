@@ -94,7 +94,7 @@ extern "C-unwind" fn drag_items_for_beginning(
         unsafe { drag_items_for_beginning_inner(this, session) }
     }))
     .unwrap_or_else(|_| {
-        rune_core::eprintln_lossy!("rune: RuneIosDragDelegate itemsForBeginningSession: panicked");
+        eprintln!("rune: RuneIosDragDelegate itemsForBeginningSession: panicked");
         empty_drag_items_array()
     })
 }
@@ -242,7 +242,7 @@ extern "C-unwind" fn drag_session_did_end(
         }
     }));
     if caught.is_err() {
-        rune_core::eprintln_lossy!("rune: RuneIosDragDelegate session:didEndWithOperation: panicked");
+        eprintln!("rune: RuneIosDragDelegate session:didEndWithOperation: panicked");
     }
 }
 
@@ -261,7 +261,7 @@ extern "C-unwind" fn drag_dealloc(this: *mut AnyObject, _cmd: Sel) {
         }
     }));
     if state_caught.is_err() {
-        rune_core::eprintln_lossy!("rune: RuneIosDragDelegate dealloc state drop panicked");
+        eprintln!("rune: RuneIosDragDelegate dealloc state drop panicked");
     }
     let super_caught = catch_unwind(AssertUnwindSafe(|| {
         // SAFETY: `dealloc` finishes with superclass teardown.
@@ -270,7 +270,7 @@ extern "C-unwind" fn drag_dealloc(this: *mut AnyObject, _cmd: Sel) {
         }
     }));
     if super_caught.is_err() {
-        rune_core::eprintln_lossy!("rune: RuneIosDragDelegate super dealloc panicked");
+        eprintln!("rune: RuneIosDragDelegate super dealloc panicked");
     }
 }
 

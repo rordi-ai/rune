@@ -409,7 +409,11 @@ impl TextSystem {
         let stripped = resolved_features.stripped();
         let ligated_slice = resolved_features.ligated();
         let unligated_vec: Vec<crate::engine::Feature> = if mono_style && !features_slice.is_empty() {
-            crate::layout::span::with_ligatures_off(features_slice)
+            features_slice
+                .iter()
+                .chain(&crate::layout::span::LIGATURES_OFF)
+                .copied()
+                .collect()
         } else {
             Vec::new()
         };

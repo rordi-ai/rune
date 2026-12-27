@@ -3,7 +3,7 @@
 
 #![forbid(unsafe_code)]
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::fmt::Write as _;
 
 use super::HlslWriter;
@@ -11,8 +11,7 @@ use super::helpers::{
     assign_op_str, assign_to_bin_op, bin_op_str, hlsl_emitted_type_size, hlsl_ident, hlsl_scalar,
     hlsl_type_from_resolved, is_abstract_literal,
 };
-use super::io::{hlsl_field_io, ordered_struct_field_indices};
-use super::storage::collect_raw_storage_mats;
+use super::io::hlsl_field_io;
 use crate::WgslError;
 use crate::ast::{AddressSpace, AssignOp, BinOp, ConstDecl, Expr, StructDecl};
 use crate::check::{Scalar, Type, ValidatedModule};
@@ -134,6 +133,26 @@ pub(super) fn emit_cbuffer_mat_cx2(
     )
     .ok();
     writeln!(out, "#define {ident} {sty}{c}x2({})", cols.join(", ")).ok();
+}
+
+fn collect_raw_storage_mats(ty: &Type, module: &ValidatedModule, out: &mut u16) {
+    match ty {
+        Type::Mat(c, r, Scalar::F32) => {
+            debug_assert!((2..=4).contains(c) && (2..=4).contains(r));
+            if (2..=4).contains(c) && (2..=4).contains(r) {
+                *out |= 1u16 << ((*c - 2) * 3 + (*r - 2));
+            }
+        }
+        Type::Array { elem, .. } => collect_raw_storage_mats(elem, module, out),
+        Type::Struct(name) => {
+            if let Some(sl) = module.struct_layout(name) {
+                for f in &sl.fields {
+                    collect_raw_storage_mats(&f.ty, module, out);
+                }
+            }
+        }
+        _ => {}
+    }
 }
 
 fn mat_elem_struct_name(c: u8, s: Scalar) -> String {
@@ -303,9 +322,8 @@ impl<'a> HlslWriter<'a> {
 
     pub(super) fn write_raw_storage_mat_helpers(&mut self) {
         let mut mats = 0u16;
-        let mut visited = HashSet::new();
         for ty in self.raw_storage.values() {
-            collect_raw_storage_mats(ty, self.module, &mut visited, &mut mats);
+            collect_raw_storage_mats(ty, self.module, &mut mats);
         }
         for c in 2..=4u8 {
             for r in 2..=4u8 {
@@ -348,8 +366,7 @@ impl<'a> HlslWriter<'a> {
         writeln!(self.out, "struct {sid} {{").ok();
         let mut cursor = 0u64;
         let mut pad_idx = 0u32;
-        for idx in ordered_struct_field_indices(s.fields.len(), is_buf, io_kind, layout) {
-            let f = &s.fields[idx];
+        for (idx, f) in s.fields.iter().enumerate() {
             let fl = layout.and_then(|sl| sl.fields.get(idx));
             if is_buf && let Some(fl) = fl {
                 while cursor + 4 <= u64::from(fl.offset) {

@@ -9,6 +9,7 @@ pub(crate) mod root;
 
 #[cfg(any(feature = "css-grid", feature = "block-layout", test))]
 use std::sync::OnceLock;
+#[cfg(any(feature = "css-grid", feature = "block-layout", test))]
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::flex;
@@ -363,7 +364,6 @@ impl LayoutSolver<'_, '_> {
 
     #[cfg_attr(not(any(feature = "size-lean", target_arch = "wasm32")), inline(always))]
     fn cache_store_meta(&mut self, slot: SlotId, idx: usize, meta: SlotMeta, input: &LayoutInput, out: &LayoutOutput) {
-        if self.store.scratch.baseline_probe_depth != 0 && input.run_mode == RunMode::PerformLayout { return; }
         let flags = self.cache_key_flags(idx, meta, input.parent_size.width.is_some());
         let ih = (flags & CACHE_IGNORE_PH) != 0;
         if (flags & CACHE_MAY_CLAMP_PW) != 0 {
@@ -465,7 +465,6 @@ impl LayoutSolver<'_, '_> {
         }
         if cache_result
             && input.run_mode == RunMode::PerformLayout
-            && self.store.scratch.baseline_probe_depth == 0
             && !was_oof
             && !out.oof_candidates.is_empty()
             && let Some((oof_state, push)) =
@@ -533,10 +532,6 @@ impl LayoutSolver<'_, '_> {
                 }
                 #[cfg(not(any(feature = "css-grid", test)))]
                 Display::Grid => {
-                    static WARNED: AtomicBool = AtomicBool::new(false);
-                    if !WARNED.swap(true, Ordering::Relaxed) {
-                        eprintln!("rune-layout: Display::Grid laid out with `css-grid` feature disabled; enable `rune/css-grid`");
-                    }
                     debug_assert!(false, "Display::Grid laid out with `css-grid` feature disabled");
                     (None, StepOutcome::Done(LayoutOutput::from_outer_size(Size::ZERO)))
                 }
@@ -630,21 +625,23 @@ impl LayoutSolver<'_, '_> {
 
 /// Runs layout on `root` iteratively in `O(1)` OS call-stack space, returning cache-miss count.
 pub(crate) fn solve_root(
-    store: &mut LayoutStore, root_slot: SlotId, available_space: Size<AvailableSpace>,
-    measure: MeasureFn<'_>, leaf_parent_independent: bool,
+    store: &mut LayoutStore,
+    root_slot: SlotId,
+    available_space: Size<AvailableSpace>,
+    measure: MeasureFn<'_>,
+    leaf_parent_independent: bool,
 ) -> usize {
     let root_input = root::root_layout_input(store, root_slot, available_space);
-    solve_with_input(store, root_slot, root_input, Some(available_space), measure, leaf_parent_independent)
-}
-
-pub(crate) fn solve_with_input(
-    store: &mut LayoutStore, root_slot: SlotId, root_input: LayoutInput,
-    commit_root: Option<Size<AvailableSpace>>, measure: MeasureFn<'_>, leaf_parent_independent: bool,
-) -> usize {
     store.scratch.clear_transient();
     let frames = core::mem::take(&mut store.scratch.frames);
     let mut active = ActiveSolve {
-        solver: LayoutSolver { store, measure, leaf_parent_independent, computed_nodes: 0, completed: false },
+        solver: LayoutSolver {
+            store,
+            measure,
+            leaf_parent_independent,
+            computed_nodes: 0,
+            completed: false,
+        },
         frames,
     };
     let mut pending = active.solver.push_or_eval(
@@ -791,9 +788,7 @@ pub(crate) fn solve_with_input(
     }
     debug_assert!(active.frames.is_empty());
     let root_out = pending.unwrap_or(LayoutOutput::HIDDEN);
-    if let Some(avail) = commit_root {
-        root::commit_root_layout(active.solver.store, root_slot, avail, &root_out);
-    }
+    root::commit_root_layout(active.solver.store, root_slot, available_space, &root_out);
     active.solver.completed = true;
     active.solver.computed_nodes
 }

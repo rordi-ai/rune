@@ -1,1 +1,0 @@
-- **Subtree-scoped synthetic pointer input (`Tx::point_in`, `Tx::press_in`, `Tx::drag_in`).** Handlers can now deliver synthetic pointer moves, primary clicks, and primary drags restricted to a single element subtree without moving the user's real pointer, hover, cursor, focus, or selection, while suppressing native dialogs, menus, and URLs (#11378).

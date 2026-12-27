@@ -43,7 +43,6 @@ pub(super) fn step(c: &mut Control, event: Event) -> Effects<Effect> {
                 return Effects::none();
             }
             clear_autoplay_blocked(c);
-            c.focus_interrupted = false;
             match c.run {
                 Run::Failed { .. } => return Effects::none(),
                 Run::Ended => {
@@ -63,16 +62,10 @@ pub(super) fn step(c: &mut Control, event: Event) -> Effects<Effect> {
                 }
                 *cursor = FrameCursor::OffBoundary;
             }
-            c.play_pending_focus_sync = true;
             c.run = Run::Playing { anchor: None };
         }
         Event::Pause => {
             clear_autoplay_blocked(c);
-            c.focus_interrupted = false;
-            c.play_pending_focus_sync = false;
-            if std::mem::take(&mut c.buffering) {
-                c.generation = c.generation.wrapping_add(1);
-            }
             if let Run::Playing { .. } = c.run {
                 c.run = Run::Paused;
             }
@@ -102,9 +95,6 @@ pub(super) fn step(c: &mut Control, event: Event) -> Effects<Effect> {
             if c.kind == Kind::Audio || c.failed() || c.live_stream {
                 return Effects::none();
             }
-            c.focus_interrupted = false;
-            c.play_pending_focus_sync = false;
-            c.buffering = false;
             let was_playing = c.playing();
             if matches!(c.run, Run::Playing { .. } | Run::Ended) {
                 c.run = Run::Paused;
@@ -278,18 +268,12 @@ pub(super) fn step(c: &mut Control, event: Event) -> Effects<Effect> {
             }
         }
         Event::Release => {
-            c.focus_interrupted = false;
-            c.play_pending_focus_sync = false;
-            c.buffering = false;
             if c.stage.has_player() {
                 c.stage = Stage::Bare;
                 return Effects::one(Effect::DropPlayer);
             }
         }
         Event::Parked => {
-            c.focus_interrupted = false;
-            c.play_pending_focus_sync = false;
-            c.buffering = false;
             // A video that never showed a frame shows a poster instead.
             let shown = c.stage.shown().is_some();
             if c.stage.has_player() {
@@ -344,9 +328,6 @@ fn failed(c: &mut Control, error: String) {
     if !c.failed() {
         c.run = Run::Failed { error, drawn: false };
         c.autoplay_blocked = false;
-        c.focus_interrupted = false;
-        c.play_pending_focus_sync = false;
-        c.buffering = false;
         c.poster_seeking = None;
         c.presented = None;
         c.generation += 1;
@@ -491,8 +472,7 @@ fn item_reports(c: &mut Control, item: Item, now: Instant) -> Effects<Effect> {
             cursor: FrameCursor::OffBoundary,
         };
         let mut effects = Effects::one(Effect::Orient);
-        // A playlist opens before its tracks are known; the ready item supplies duration and size.
-        if !c.opened() || c.duration.is_none() || (c.kind == Kind::Video && c.size.is_none()) {
+        if !c.opened() {
             effects.push(Effect::ReadFacts);
         }
         return effects;
@@ -655,9 +635,6 @@ impl Control {
         }
         self.run = Run::Ended;
         self.autoplay_blocked = false;
-        self.focus_interrupted = false;
-        self.play_pending_focus_sync = false;
-        self.buffering = false;
         self.pending = None;
         if let Stage::Ready { rate, settle, .. } = &mut self.stage {
             *rate = 0.0;
@@ -745,7 +722,6 @@ impl Control {
             return true;
         }
         self.run = Run::Ended;
-        self.buffering = false;
         self.generation += 1;
         false
     }

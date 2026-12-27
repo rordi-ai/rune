@@ -573,13 +573,7 @@ impl IslandManager {
         for slot in &self.slots {
             let mut needs_redraw = false;
             {
-                let Ok(mut running) = slot.running.try_borrow_mut() else {
-                    let retry = Instant::now() + frame::raf_stall::BUSY_BORROW_RETRY;
-                    if earliest.is_none_or(|best| retry < best) {
-                        earliest = Some(retry);
-                    }
-                    continue;
-                };
+                let Ok(mut running) = slot.running.try_borrow_mut() else { continue };
                 let Some(r) = &mut *running else { continue };
                 let _island = r.panic_target.enter();
                 let now = Instant::now();
@@ -654,7 +648,7 @@ impl IslandManager {
         let now = Instant::now();
         let mut to_unmount = Vec::new();
         for slot in &self.slots {
-            let Ok(mut running) = slot.running.try_borrow_mut() else { continue };
+            let mut running = slot.running.borrow_mut();
             let Some(r) = &mut *running else { continue };
             let _island = r.panic_target.enter();
             let _phase = super::panic_hook::enter_phase(crate::PanicPhase::Poll);

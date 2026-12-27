@@ -14,7 +14,7 @@ use std::io;
 
 #[cfg(feature = "packaging")]
 pub mod pack;
-pub(crate) mod symlink;
+mod symlink;
 pub mod unpack;
 
 #[cfg(feature = "packaging")]

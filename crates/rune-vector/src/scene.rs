@@ -1,8 +1,6 @@
 //! Retained, renderer-agnostic animated vector scene graph ([`VectorScene`], [`VectorGroup`],
 //! [`VectorNode`], [`VectorFit`]).
 
-mod iter_traits;
-
 use std::sync::OnceLock;
 
 use rune_shape::{FillRule, Path, Shape};
@@ -112,6 +110,7 @@ impl VectorMatte {
 }
 
 /// Hierarchical vector group composing local transform and opacity over its child nodes.
+#[derive(Clone, Debug, PartialEq)]
 pub struct VectorGroup {
     pub name: Option<String>,
     pub transform: Track<Transform2D>,
@@ -398,6 +397,7 @@ impl VectorGroup {
 }
 
 /// One node in a [`VectorScene`] or [`VectorGroup`].
+#[derive(Clone, Debug, PartialEq)]
 pub enum VectorNode {
     Group(VectorGroup),
     Shape(VectorShape),

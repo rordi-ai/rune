@@ -34,7 +34,6 @@ pub use setup::{
 pub use sign::{
     WindowsSignMethod, WindowsSignTool, build_custom_sign_command, build_jsign_command,
     build_osslsigncode_command, build_signtool_command, collect_win_dir_sign_targets,
-    collect_win_dir_sign_targets_with_excludes,
     parse_command_template, resolve_windows_sign_method, resolve_windows_sign_tool,
     sign_windows_file, staged_unsigned_path,
 };
@@ -149,11 +148,7 @@ pub fn package_windows_with_options(
     let exe_name = windows_exe_name(&cfg.bin);
     let mut signed = false;
     if let Some(method) = &sign_method {
-        for target in collect_win_dir_sign_targets_with_excludes(
-            &win_dir,
-            &exe_name,
-            &cfg.signing.sign_exclude,
-        )? {
+        for target in collect_win_dir_sign_targets(&win_dir, &exe_name)? {
             sign_windows_file(&target, method, sign_tool, pfx_pass, host_os)?;
         }
         signed = true;

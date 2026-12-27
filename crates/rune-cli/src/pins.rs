@@ -396,9 +396,6 @@ pub fn resolve_required_patches(rune_manifest: Option<&Path>) -> Result<Vec<Stri
 
 /// Runs `rune check`.
 pub fn run_check(opts: &CheckArgs) -> Result<(), CliError> {
-    if opts.a11y && !opts.pins_only {
-        return crate::a11y_check::run(opts);
-    }
     let cwd = std::env::current_dir()
         .map_err(|err| error_fmt(format_args!("cannot read current directory: {err}")))?;
     let manifest_path = find_manifest(opts.manifest_path.as_deref(), &cwd)?;
@@ -465,9 +462,6 @@ pub fn run_check(opts: &CheckArgs) -> Result<(), CliError> {
     println!("rune check: Rune pins agree");
 
     if opts.pins_only {
-        if opts.a11y {
-            return crate::a11y_check::run(opts);
-        }
         return Ok(());
     }
 

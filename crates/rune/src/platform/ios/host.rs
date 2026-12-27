@@ -79,7 +79,6 @@ pub(super) struct IosSurfaceConfig {
     pub(super) wide_color_blend: crate::WideColorBlend,
     pub(super) wide_color_depth: crate::WideColorDepth,
     pub(super) frame_latency: Option<u32>,
-    pub(super) prewarm_effects: crate::PrewarmEffects,
 }
 
 impl IosSurfaceConfig {
@@ -90,7 +89,6 @@ impl IosSurfaceConfig {
             wide_color_blend: app.wide_color_blend,
             wide_color_depth: app.wide_color_depth,
             frame_latency: app.frame_latency,
-            prewarm_effects: app.prewarm_effects,
         }
     }
 
@@ -286,7 +284,7 @@ mod native {
         }))
         .is_err()
         {
-            rune_core::eprintln_lossy!("rune: iOS app delegate setWindow callback panicked");
+            eprintln!("rune: iOS app delegate setWindow callback panicked");
         }
     }
 
@@ -390,7 +388,7 @@ mod native {
         }))
         .is_err()
         {
-            rune_core::eprintln_lossy!("rune: iOS app delegate remote notification token callback panicked");
+            eprintln!("rune: iOS app delegate remote notification token callback panicked");
         }
     }
 
@@ -406,7 +404,7 @@ mod native {
         }))
         .is_err()
         {
-            rune_core::eprintln_lossy!("rune: iOS app delegate remote notification error callback panicked");
+            eprintln!("rune: iOS app delegate remote notification error callback panicked");
         }
     }
 
@@ -429,7 +427,7 @@ mod native {
         }))
         .is_err()
         {
-            rune_core::eprintln_lossy!("rune: iOS app delegate remote notification callback panicked");
+            eprintln!("rune: iOS app delegate remote notification callback panicked");
         }
     }
 
@@ -459,7 +457,7 @@ mod native {
         }))
         .is_err()
         {
-            rune_core::eprintln_lossy!("rune: iOS app delegate buildMenuWithBuilder callback panicked");
+            eprintln!("rune: iOS app delegate buildMenuWithBuilder callback panicked");
         }
     }
 
@@ -488,7 +486,7 @@ mod native {
         }))
         .is_err()
         {
-            rune_core::eprintln_lossy!("rune: iOS app delegate validateCommand callback panicked");
+            eprintln!("rune: iOS app delegate validateCommand callback panicked");
         }
     }
 
@@ -541,7 +539,7 @@ mod native {
         }))
         .is_err()
         {
-            rune_core::eprintln_lossy!("rune: iOS app delegate menu command callback panicked");
+            eprintln!("rune: iOS app delegate menu command callback panicked");
         }
     }
 
@@ -561,7 +559,7 @@ mod native {
         }))
         .is_err()
         {
-            rune_core::eprintln_lossy!("rune: iOS app delegate dealloc callback panicked");
+            eprintln!("rune: iOS app delegate dealloc callback panicked");
         }
         if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             // SAFETY: forward teardown to `UIResponder`'s `dealloc` on the main thread.
@@ -573,7 +571,7 @@ mod native {
         }))
         .is_err()
         {
-            rune_core::eprintln_lossy!("rune: iOS app delegate super dealloc panicked");
+            eprintln!("rune: iOS app delegate super dealloc panicked");
         }
     }
 

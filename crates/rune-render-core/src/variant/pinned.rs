@@ -412,10 +412,7 @@ impl Renderer {
         #[cfg(any(target_os = "windows", target_os = "android", target_os = "linux", target_os = "macos"))]
         let format = self.format;
         #[cfg(target_os = "windows")]
-        if (matches!(self.uber, Uber::Windfoil { source: Source::Precompiled, .. })
-            || (matches!(self.uber, Uber::Windfoil { .. })
-                && dxbc::enabled()
-                && dxbc::skips_precompiled_uber(device)))
+        if matches!(self.uber, Uber::Windfoil { source: Source::Precompiled, .. })
             && self.vertex_entry == "vs"
         {
             let key = PinnedKey { format, precompiled: true, windfoil: true };
@@ -607,14 +604,6 @@ fn make_pinned_windows(
             rune_win32::Win32::System::Threading::THREAD_PRIORITY_BELOW_NORMAL,
         )
     };
-    // Let any in-flight Windfoil atlas fill-pipeline warmup finish before this below-normal
-    // thread contends on `DX12_PSO_LOCK` for the optional pinned PSOs.
-    if let Some(c) = super::super::pipelines::cache::for_device(device) {
-        let key = super::super::pipelines::cache::UberKey::Windfoil {
-            precompiled: super::super::pipelines::cache::windfoil_precompiled(),
-        };
-        let _ = c.join_fill_pipeline(key);
-    }
     make_pinned(device, layout, format, cancel)
 }
 
@@ -693,7 +682,7 @@ fn make_pinned(
         let made = started.elapsed();
         let checked = rune_core::time::now();
         let old: usize = DXBC_PINNED.iter().filter_map(|&spec| super::pinned_spec_wgsl_blake3(spec)).map(|h| h.len()).sum();
-        rune_core::eprintln_lossy!(
+        eprintln!(
             "rune-warm pinned pipelines: {:.0} us to make {} of {} on their thread (the run-time check they replace: {:.0} us, {old} hex)",
             made.as_secs_f64() * 1e6,
             pinned.iter().filter(|p| p.is_some()).count(),
@@ -710,7 +699,6 @@ fn make_pinned(
 fn builds_vulkan_pinned(device: &rune_gpu::Device) -> bool {
     let info = device.adapter_info();
     should_build_vulkan_pinned(info.backend, info.device_type)
-        && !crate::pipelines::vulkan_cache::is_slow_embedded_vulkan_adapter(info.backend, &info.name)
 }
 
 /// Builds Vulkan pinned pipelines (`Rect`, `Shadow`, Windfoil `Glyph`, `Image`, `image_fast`,

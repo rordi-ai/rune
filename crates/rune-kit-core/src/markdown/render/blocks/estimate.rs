@@ -74,8 +74,7 @@ pub(super) fn top_level_avail_width(b: &Block, style: &MarkdownStyle) -> f32 {
         .filter(|w| w.is_finite() && *w > 0.0)
         .unwrap_or(DEFAULT_ESTIMATE_WIDTH);
     let cap_prose = is_prose_block(b) || (style.prose_center && !matches!(b, Block::Table(_)));
-    let cap = if is_prose_block(b) { style.prose_cap() } else { style.prose_width };
-    let w = match cap.filter(|pw| cap_prose && pw.is_finite() && *pw > 0.0) {
+    let w = match style.prose_width.filter(|pw| cap_prose && pw.is_finite() && *pw > 0.0) {
         Some(pw) => base.min(pw),
         None => base,
     };
@@ -348,7 +347,7 @@ fn estimate_block_content_height(
                 }
                 (Block::Quote(inner), map) => {
                     let inner_maps = match map {
-                        BlockMap::Quote(m, _) => m.as_slice(),
+                        BlockMap::Quote(m) => m.as_slice(),
                         _ => &[],
                     };
                     let inner_w = (avail_w - style.quote.width - style.quote.pad).max(40.0);
@@ -450,7 +449,6 @@ pub(in crate::markdown) fn style_estimates_digest(cfg: &Markdown, style: &Markdo
     let mut h = PairHasher::new();
     (
         cfg.wrap_anywhere,
-        cfg.word_break,
         cfg.scroll_wide,
         cfg.wrap_code,
         cfg.missing_image,
@@ -458,7 +456,6 @@ pub(in crate::markdown) fn style_estimates_digest(cfg: &Markdown, style: &Markdo
         style.text_width.map(f32_bits),
         style.prose_width.map(f32_bits),
         style.prose_center,
-        style.prose_text_width.map(f32_bits),
     )
         .hash(&mut h);
     (
@@ -481,7 +478,6 @@ pub(in crate::markdown) fn style_estimates_digest(cfg: &Markdown, style: &Markdo
         style.table_margin.map(f32_bits),
         style.code_margin.map(f32_bits),
         style.block_margin.map(|m| m.map(f32_bits)),
-        style.list_nested_margin.map(f32_bits),
     )
         .hash(&mut h);
     (

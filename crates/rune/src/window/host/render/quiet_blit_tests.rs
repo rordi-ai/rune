@@ -258,13 +258,11 @@ fn active_unfocused_synthetic_present_primes_blits_and_releases_on_idle_rest() {
     let mut rt = Runtime::new((), demo_view, (size.0 as f32, size.1 as f32), Env::new(true, 1.0));
     rt.frame(0.0);
     let clear = rt.clear_color();
+    let t0 = crate::time::now();
 
     for (copy_dst, expected_passes, expected_draws) in [(false, 1u8, 1u16), (true, 0u8, 0u16)] {
         let mut renderer = Renderer::new(&gpu.device, OFFSCREEN_FORMAT);
         renderer.set_fade_stops(rt.fade_stops());
-        // Anchor synthetic timestamps after Renderer::new so prepare_ui's wall-clock
-        // maybe_trim_unfocused_resources check does not expire Retained after slow WARP init.
-        let t0 = crate::time::now();
         renderer.core.set_window_focused_at(false, t0);
         assert!(renderer.core.is_damage_suppressed_unfocused());
 
@@ -335,7 +333,6 @@ fn active_unfocused_synthetic_present_primes_blits_and_releases_on_idle_rest() {
         assert!(matches!(renderer.core.lock_damage().retained, RetainedState::PrimedUnfocused { .. }));
 
         // If >= 2 s elapses before Frame 2, stale PrimedUnfocused re-primes without allocating.
-        let t_reprime = crate::time::now().max(t1 + UNFOCUSED_RETAINED_RELEASE_AFTER);
         assert_eq!(
             prepare_unfocused_synthetic_quiet_blit(
                 &renderer,
@@ -345,7 +342,7 @@ fn active_unfocused_synthetic_present_primes_blits_and_releases_on_idle_rest() {
                 size,
                 OFFSCREEN_FORMAT,
                 copy_dst,
-                t_reprime,
+                t1 + UNFOCUSED_RETAINED_RELEASE_AFTER,
             ),
             UnfocusedQuietArm::ArmedDirectly,
         );
@@ -357,7 +354,7 @@ fn active_unfocused_synthetic_present_primes_blits_and_releases_on_idle_rest() {
         renderer.submit(&gpu.queue, enc1b);
 
         // Frame 2 (within 2 s): allocates Retained -> Behind -> Current.
-        let t2 = t_reprime + Duration::from_millis(16);
+        let t2 = t1 + UNFOCUSED_RETAINED_RELEASE_AFTER + Duration::from_millis(16);
         assert_eq!(
             prepare_unfocused_synthetic_quiet_blit(
                 &renderer,

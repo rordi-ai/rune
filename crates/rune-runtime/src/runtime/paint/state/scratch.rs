@@ -357,11 +357,13 @@ pub fn shrink_live_vec<T>(v: &mut Vec<T>, floor: usize, idle_rest: bool) {
 #[inline]
 #[doc(hidden)]
 pub fn highlight_caret_style(h: &crate::text::TextHighlight) -> crate::CaretStyle {
-    crate::CaretStyle::new()
-        .width(h.caret_width)
-        .inset(h.caret_inset)
-        .radius(h.radius)
-        .sanitized()
+    crate::CaretStyle {
+        width: h.caret_width,
+        inset: h.caret_inset,
+        radius: h.radius,
+        pulse: None,
+    }
+    .sanitized()
 }
 
 /// Painted caret bar width in device pixels for `style` at element scale `scale` and display

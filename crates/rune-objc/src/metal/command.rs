@@ -44,21 +44,12 @@ impl MTLCommandQueue {
 
 impl MTLCommandBuffer {
     /// Begins a render command encoder configured by `descriptor`.
-    ///
-    /// # Safety
-    ///
-    /// - `self` must not yet have been committed via [`Self::commit`].
-    /// - No other command encoder may currently be active on `self`.
-    /// - `descriptor` must satisfy Metal's render-pass validation rules for
-    ///   `self`'s owning device (valid attachment textures, formats, dimensions,
-    ///   sample counts, load/store actions, and sample buffer attachments).
     #[inline]
-    pub unsafe fn render_command_encoder(
+    pub fn render_command_encoder(
         &self,
         descriptor: &MTLRenderPassDescriptor,
     ) -> Option<Retained<MTLRenderCommandEncoder>> {
-        // SAFETY: `self` and `descriptor` are valid; caller guarantees Metal
-        // command-buffer state and descriptor preconditions; returns an autoreleased encoder.
+        // SAFETY: `self` and `descriptor` are valid; returns an autoreleased encoder.
         let raw: *mut MTLRenderCommandEncoder = unsafe {
             msg_send![
                 self.as_objc_ptr(),
@@ -70,15 +61,9 @@ impl MTLCommandBuffer {
     }
 
     /// Begins a default compute command encoder.
-    ///
-    /// # Safety
-    ///
-    /// - `self` must not yet have been committed via [`Self::commit`].
-    /// - No other command encoder may currently be active on `self`.
     #[inline]
-    pub unsafe fn compute_command_encoder(&self) -> Option<Retained<MTLComputeCommandEncoder>> {
-        // SAFETY: `self` is valid; caller guarantees Metal command-buffer state;
-        // returns an autoreleased encoder.
+    pub fn compute_command_encoder(&self) -> Option<Retained<MTLComputeCommandEncoder>> {
+        // SAFETY: `self` is valid; returns an autoreleased encoder.
         let raw: *mut MTLComputeCommandEncoder =
             unsafe { msg_send![self.as_objc_ptr(), computeCommandEncoder] };
         // SAFETY: Retains `raw` if non-null.
@@ -86,20 +71,12 @@ impl MTLCommandBuffer {
     }
 
     /// Begins a compute command encoder configured by `descriptor`.
-    ///
-    /// # Safety
-    ///
-    /// - `self` must not yet have been committed via [`Self::commit`].
-    /// - No other command encoder may currently be active on `self`.
-    /// - `descriptor` must satisfy Metal's compute-pass validation rules for
-    ///   `self`'s owning device.
     #[inline]
-    pub unsafe fn compute_command_encoder_with_descriptor(
+    pub fn compute_command_encoder_with_descriptor(
         &self,
         descriptor: &MTLComputePassDescriptor,
     ) -> Option<Retained<MTLComputeCommandEncoder>> {
-        // SAFETY: `self` and `descriptor` are valid; caller guarantees Metal
-        // command-buffer state and descriptor preconditions; returns an autoreleased encoder.
+        // SAFETY: `self` and `descriptor` are valid; returns an autoreleased encoder.
         let raw: *mut MTLComputeCommandEncoder = unsafe {
             msg_send![
                 self.as_objc_ptr(),
@@ -111,15 +88,9 @@ impl MTLCommandBuffer {
     }
 
     /// Begins a default blit command encoder.
-    ///
-    /// # Safety
-    ///
-    /// - `self` must not yet have been committed via [`Self::commit`].
-    /// - No other command encoder may currently be active on `self`.
     #[inline]
-    pub unsafe fn blit_command_encoder(&self) -> Option<Retained<MTLBlitCommandEncoder>> {
-        // SAFETY: `self` is valid; caller guarantees Metal command-buffer state;
-        // returns an autoreleased encoder.
+    pub fn blit_command_encoder(&self) -> Option<Retained<MTLBlitCommandEncoder>> {
+        // SAFETY: `self` is valid; returns an autoreleased encoder.
         let raw: *mut MTLBlitCommandEncoder =
             unsafe { msg_send![self.as_objc_ptr(), blitCommandEncoder] };
         // SAFETY: Retains `raw` if non-null.
@@ -127,20 +98,12 @@ impl MTLCommandBuffer {
     }
 
     /// Begins a blit command encoder configured by `descriptor`.
-    ///
-    /// # Safety
-    ///
-    /// - `self` must not yet have been committed via [`Self::commit`].
-    /// - No other command encoder may currently be active on `self`.
-    /// - `descriptor` must satisfy Metal's blit-pass validation rules for
-    ///   `self`'s owning device.
     #[inline]
-    pub unsafe fn blit_command_encoder_with_descriptor(
+    pub fn blit_command_encoder_with_descriptor(
         &self,
         descriptor: &MTLBlitPassDescriptor,
     ) -> Option<Retained<MTLBlitCommandEncoder>> {
-        // SAFETY: `self` and `descriptor` are valid; caller guarantees Metal
-        // command-buffer state and descriptor preconditions; returns an autoreleased encoder.
+        // SAFETY: `self` and `descriptor` are valid; returns an autoreleased encoder.
         let raw: *mut MTLBlitCommandEncoder = unsafe {
             msg_send![
                 self.as_objc_ptr(),
@@ -152,15 +115,9 @@ impl MTLCommandBuffer {
     }
 
     /// Encodes a GPU wait until `event` reaches at least `value`.
-    ///
-    /// # Safety
-    ///
-    /// - `self` must not yet have been committed via [`Self::commit`].
-    /// - No command encoder may currently be active on `self`.
-    /// - `event` must be compatible with `self`'s owning device.
     #[inline]
-    pub unsafe fn encode_wait_for_event(&self, event: &MTLEvent, value: u64) {
-        // SAFETY: `self` and `event` are valid; caller guarantees Metal command-buffer state.
+    pub fn encode_wait_for_event(&self, event: &MTLEvent, value: u64) {
+        // SAFETY: `self` and `event` are valid.
         unsafe {
             let (): () =
                 msg_send![self.as_objc_ptr(), encodeWaitForEvent: event.as_ptr(), value: value];
@@ -168,15 +125,9 @@ impl MTLCommandBuffer {
     }
 
     /// Encodes a GPU signal setting `event` to `value`.
-    ///
-    /// # Safety
-    ///
-    /// - `self` must not yet have been committed via [`Self::commit`].
-    /// - No command encoder may currently be active on `self`.
-    /// - `event` must be compatible with `self`'s owning device.
     #[inline]
-    pub unsafe fn encode_signal_event(&self, event: &MTLEvent, value: u64) {
-        // SAFETY: `self` and `event` are valid; caller guarantees Metal command-buffer state.
+    pub fn encode_signal_event(&self, event: &MTLEvent, value: u64) {
+        // SAFETY: `self` and `event` are valid.
         unsafe {
             let (): () =
                 msg_send![self.as_objc_ptr(), encodeSignalEvent: event.as_ptr(), value: value];
@@ -184,59 +135,36 @@ impl MTLCommandBuffer {
     }
 
     /// Schedules `drawable` for presentation once this command buffer executes.
-    ///
-    /// # Safety
-    ///
-    /// - `self` must not yet have been committed via [`Self::commit`].
-    /// - `drawable` must be a valid drawable eligible for presentation.
     #[inline]
-    pub unsafe fn present_drawable(&self, drawable: &MTLDrawable) {
-        // SAFETY: `self` and `drawable` are valid; caller guarantees Metal command-buffer state.
+    pub fn present_drawable(&self, drawable: &MTLDrawable) {
+        // SAFETY: `self` and `drawable` are valid.
         unsafe {
             let (): () = msg_send![self.as_objc_ptr(), presentDrawable: drawable.as_ptr()];
         }
     }
 
     /// Commits this command buffer for execution.
-    ///
-    /// # Safety
-    ///
-    /// - Must be called at most once on `self` (while `self` has not yet been committed).
-    /// - Every command encoder created from `self` must have already ended via
-    ///   [`MTLCommandEncoder::end_encoding`].
     #[inline]
-    pub unsafe fn commit(&self) {
-        // SAFETY: `self` is a valid uncommitted `MTLCommandBuffer` with no active encoders.
+    pub fn commit(&self) {
+        // SAFETY: `self` is a valid `MTLCommandBuffer`.
         unsafe {
             let (): () = msg_send![self.as_objc_ptr(), commit];
         }
     }
 
     /// Blocks the calling thread until this command buffer is scheduled.
-    ///
-    /// # Safety
-    ///
-    /// - `self` must have already been committed via [`Self::commit`]; waiting
-    ///   on an uncommitted command buffer deadlocks the calling thread or
-    ///   triggers a Metal validation failure.
     #[inline]
-    pub unsafe fn wait_until_scheduled(&self) {
-        // SAFETY: `self` is a valid committed `MTLCommandBuffer`.
+    pub fn wait_until_scheduled(&self) {
+        // SAFETY: `self` is a valid `MTLCommandBuffer`.
         unsafe {
             let (): () = msg_send![self.as_objc_ptr(), waitUntilScheduled];
         }
     }
 
     /// Blocks the calling thread until this command buffer completes execution.
-    ///
-    /// # Safety
-    ///
-    /// - `self` must have already been committed via [`Self::commit`]; waiting
-    ///   on an uncommitted command buffer deadlocks the calling thread or
-    ///   triggers a Metal validation failure.
     #[inline]
-    pub unsafe fn wait_until_completed(&self) {
-        // SAFETY: `self` is a valid committed `MTLCommandBuffer`.
+    pub fn wait_until_completed(&self) {
+        // SAFETY: `self` is a valid `MTLCommandBuffer`.
         unsafe {
             let (): () = msg_send![self.as_objc_ptr(), waitUntilCompleted];
         }
@@ -301,16 +229,9 @@ impl MTLCommandBuffer {
 
 impl MTLCommandEncoder {
     /// Finishes recording commands into this encoder.
-    ///
-    /// # Safety
-    ///
-    /// - Must be called at most once on an active encoder created from an
-    ///   uncommitted [`MTLCommandBuffer`]; calling `end_encoding` more than
-    ///   once or encoding further commands afterward triggers `SIGSEGV`/`SIGABRT`
-    ///   in Metal.
     #[inline]
-    pub unsafe fn end_encoding(&self) {
-        // SAFETY: `self` is a valid active `MTLCommandEncoder` that has not yet ended.
+    pub fn end_encoding(&self) {
+        // SAFETY: `self` is a valid `MTLCommandEncoder`.
         unsafe {
             let (): () = msg_send![self.as_objc_ptr(), endEncoding];
         }

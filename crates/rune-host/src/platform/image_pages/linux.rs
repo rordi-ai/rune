@@ -4,7 +4,7 @@
 
 use std::os::unix::fs::{FileExt, MetadataExt};
 
-use super::{AWAY_SAMPLES, Image, Runs, SAMPLES, join, push_page, readable};
+use super::{AWAY_SAMPLES, Image, Runs, SAMPLES, join, push_page};
 
 /// Hard cap on unprofiled first-launch cold prefetch on `x86_64` and `aarch64` (32 MiB of
 /// executable segment head).
@@ -15,7 +15,7 @@ const ASK: usize = 128 * 1024;
 
 /// Provenance-preserving base pointer of this process's mapped ELF executable.
 #[derive(Clone, Copy)]
-pub(super) struct ImageBase(*const u8);
+#[doc(hidden)] pub struct ImageBase(*const u8);
 
 // SAFETY: Points to this process's lifetime-mapped ELF executable.
 #[allow(unsafe_code)]
@@ -25,71 +25,58 @@ unsafe impl Send for ImageBase {}
 unsafe impl Sync for ImageBase {}
 
 impl ImageBase {
-    /// # Safety
-    /// `ptr` must be the load-bias base pointer of this process's lifetime-mapped ELF executable
-    /// derived from `dl_iterate_phdr`.
     #[inline]
-    #[allow(unsafe_code)]
-    const unsafe fn from_ptr(ptr: *const u8) -> Self {
+    #[doc(hidden)] pub const fn from_ptr(ptr: *const u8) -> Self {
         Self(ptr)
     }
 
     #[inline]
-    fn addr(self) -> usize {
+    #[doc(hidden)] pub fn addr(self) -> usize {
         self.0.addr()
     }
 
     #[inline]
-    fn at(self, byte_offset: usize) -> *const u8 {
+    #[doc(hidden)] pub fn at(self, byte_offset: usize) -> *const u8 {
         self.0.wrapping_byte_add(byte_offset)
     }
 }
 
 /// Reads one volatile byte from a verified readable page of `image`.
 #[allow(unsafe_code)]
-pub(super) fn read_page_byte(image: &Image, page: u32) -> Option<u8> {
-    let base = image.base?;
-    if image.page == 0 || page >= image.pages || !readable(image, page) {
-        return None;
-    }
-    let offset = (page as usize).checked_mul(image.page)?;
-    // SAFETY: `base` comes from `image()` (`dl_iterate_phdr`), and `page < image.pages &&
-    // readable(image, page)` guarantees `offset` lies inside a readable non-writable `PT_LOAD`
-    // segment of this process's executable.
-    Some(unsafe { std::ptr::read_volatile(base.at(offset)) })
+#[doc(hidden)] pub fn read_page_byte(image: &Image, page: u32) -> u8 {
+    // SAFETY: caller (`away`) verified `page < image.pages && readable(image, page)`, which lies
+    // inside a readable non-writable `PT_LOAD` segment of this process's executable.
+    unsafe { std::ptr::read_volatile(image.base.at(page as usize * image.page)) }
 }
 
-pub(super) struct Config;
+#[doc(hidden)] pub struct Config;
 
 impl Config {
-    pub(super) fn from_env() -> Self {
+    #[doc(hidden)] pub fn from_env() -> Self {
         Self
     }
 
-    pub(super) fn can_touch(&self) -> bool {
+    #[doc(hidden)] pub fn can_touch(&self) -> bool {
         false
     }
 }
 
-pub(super) fn probe_params(_has_list: bool) -> (u32, u32) {
+#[doc(hidden)] pub fn probe_params(_has_list: bool) -> (u32, u32) {
     (SAMPLES, AWAY_SAMPLES)
 }
 
 #[allow(unsafe_code)]
-pub(super) fn lower_priority() {
+#[doc(hidden)] pub fn lower_priority() {
     // SAFETY: lowers only this worker thread's niceness; a refusal leaves priority unchanged.
     unsafe {
         let _ = libc::setpriority(libc::PRIO_PROCESS, libc::gettid() as libc::id_t, 10);
     }
 }
 
-pub(super) fn touch(_image: &Image, _runs: &[(u32, u32)], _config: &Config) {}
+#[doc(hidden)] pub fn touch(_image: &Image, _runs: &[(u32, u32)], _config: &Config) {}
 
 #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
-pub(super) fn cold_runs(image: &Image) -> Runs {
-    if image.page == 0 {
-        return Runs::new();
-    }
+#[doc(hidden)] pub fn cold_runs(image: &Image) -> Runs {
     let source = if image.exec.is_empty() {
         &image.sections
     } else {
@@ -111,20 +98,20 @@ pub(super) fn cold_runs(image: &Image) -> Runs {
 }
 
 #[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
-pub(super) fn cold_runs(image: &Image) -> Runs {
+#[doc(hidden)] pub fn cold_runs(image: &Image) -> Runs {
     image.sections.clone()
 }
 
 /// Discovers this process's executable `PT_LOAD` segments via `dl_iterate_phdr`.
 #[allow(unsafe_code)]
-pub(super) fn image() -> Option<Image> {
+#[doc(hidden)] pub fn image() -> Option<Image> {
     struct Load {
         at: usize,
         len: usize,
         flags: u32,
     }
     struct Found {
-        base: Option<ImageBase>,
+        base: ImageBase,
         loads: Vec<Load>,
     }
     unsafe extern "C" fn first(
@@ -136,12 +123,15 @@ pub(super) fn image() -> Option<Image> {
         // executable) with `dlpi_phnum` headers at `dlpi_phdr`, and `data` points to `Found`.
         unsafe {
             let (info, found) = (&*info, &mut *data.cast::<Found>());
-            if !info.dlpi_phdr.is_null() {
-                let base_ptr = info
-                    .dlpi_phdr
+            let base_ptr = if info.dlpi_phdr.is_null() {
+                std::ptr::without_provenance(info.dlpi_addr as usize)
+            } else {
+                info.dlpi_phdr
                     .cast::<u8>()
-                    .with_addr(info.dlpi_addr as usize);
-                found.base = Some(ImageBase::from_ptr(base_ptr));
+                    .with_addr(info.dlpi_addr as usize)
+            };
+            found.base = ImageBase::from_ptr(base_ptr);
+            if !info.dlpi_phdr.is_null() {
                 found.loads = std::slice::from_raw_parts(info.dlpi_phdr, info.dlpi_phnum as usize)
                     .iter()
                     .filter(|header| header.p_type == libc::PT_LOAD)
@@ -156,24 +146,18 @@ pub(super) fn image() -> Option<Image> {
         1
     }
     let mut found = Found {
-        base: None,
+        base: ImageBase::from_ptr(std::ptr::null()),
         loads: Vec::new(),
     };
     // SAFETY: `first` only reads loader metadata and writes to `found`, which outlives the call.
     unsafe {
         libc::dl_iterate_phdr(Some(first), (&raw mut found).cast());
     }
-    let base = found.base?;
     // SAFETY: `sysconf(_SC_PAGESIZE)` takes no pointers and returns the kernel page size.
     let page = usize::try_from(unsafe { libc::sysconf(libc::_SC_PAGESIZE) })
         .ok()
         .filter(|p| p.is_power_of_two())?;
-    let end = found
-        .loads
-        .iter()
-        .filter_map(|load| load.at.checked_add(load.len))
-        .max()?;
-    let pages = u32::try_from(end.div_ceil(page)).ok()?;
+    let end = found.loads.iter().map(|load| load.at + load.len).max()?;
     #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
     let mut exec = Runs::new();
     let mut sections = Runs::new();
@@ -181,19 +165,10 @@ pub(super) fn image() -> Option<Image> {
         if load.len == 0 || load.flags & libc::PF_R == 0 || load.flags & libc::PF_W != 0 {
             continue;
         }
-        let Ok(first) = u32::try_from(load.at / page) else {
-            continue;
-        };
-        let Some(len) = (load.at % page)
-            .checked_add(load.len)
-            .and_then(|bytes| u32::try_from(bytes.div_ceil(page)).ok())
-        else {
-            continue;
-        };
-        if len == 0 || !first.checked_add(len).is_some_and(|e| e <= pages) {
-            continue;
-        }
-        let run = (first, len);
+        let run = (
+            (load.at / page) as u32,
+            (load.at % page + load.len).div_ceil(page) as u32,
+        );
         #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
         if load.flags & libc::PF_X != 0 {
             exec.push(run);
@@ -202,11 +177,11 @@ pub(super) fn image() -> Option<Image> {
     }
     let file = std::fs::metadata("/proc/self/exe").ok()?;
     Some(Image {
-        base: Some(base),
+        base: found.base,
         page,
         stamp: (file.mtime() as u32) ^ (file.mtime_nsec() as u32).rotate_left(16),
         size: file.len() as u32,
-        pages,
+        pages: u32::try_from(end.div_ceil(page)).ok()?,
         #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
         exec,
         sections,
@@ -218,10 +193,7 @@ fn within(image: &Image, runs: &[(u32, u32)], gap: u32) -> Runs {
         .into_iter()
         .flat_map(|(first, pages)| {
             image.sections.iter().filter_map(move |&(section, len)| {
-                let (from, to) = (
-                    first.max(section),
-                    first.saturating_add(pages).min(section.saturating_add(len)),
-                );
+                let (from, to) = (first.max(section), (first + pages).min(section + len));
                 (from < to).then(|| (from, to - from))
             })
         })
@@ -229,29 +201,22 @@ fn within(image: &Image, runs: &[(u32, u32)], gap: u32) -> Runs {
 }
 
 #[allow(unsafe_code)]
-pub(super) fn prefetch(image: &Image, runs: &[(u32, u32)], _config: &Config) {
-    let Some(base) = image.base else {
-        return;
-    };
-    if image.page == 0 {
-        return;
-    }
+#[doc(hidden)] pub fn prefetch(image: &Image, runs: &[(u32, u32)], _config: &Config) {
     for (first, pages) in within(image, runs, ASK_JOIN) {
-        let Some(end_page) = first.checked_add(pages) else {
-            continue;
-        };
-        let (Some(mut off), Some(end)) = (
-            (first as usize).checked_mul(image.page),
-            (end_page as usize).checked_mul(image.page),
-        ) else {
-            continue;
-        };
+        let (mut off, end) = (
+            first as usize * image.page,
+            (first + pages) as usize * image.page,
+        );
         while off < end {
             let len = ASK.min(end - off);
             // SAFETY: page-aligned range inside a readable non-writable `PT_LOAD` segment of this
             // process's executable (`within`); `MADV_WILLNEED` does not modify memory.
             unsafe {
-                let _ = libc::madvise(base.at(off).cast_mut().cast(), len, libc::MADV_WILLNEED);
+                let _ = libc::madvise(
+                    image.base.at(off).cast_mut().cast(),
+                    len,
+                    libc::MADV_WILLNEED,
+                );
             }
             off += len;
         }
@@ -259,18 +224,15 @@ pub(super) fn prefetch(image: &Image, runs: &[(u32, u32)], _config: &Config) {
 }
 
 /// Captures resident pages from `/proc/self/pagemap`, returning `None` if unreadable.
-pub(super) fn held(image: &Image) -> Option<Runs> {
-    let base = image.base?;
-    if image.sections.is_empty() || image.page == 0 {
+#[doc(hidden)] pub fn held(image: &Image) -> Option<Runs> {
+    if image.sections.is_empty() {
         return None;
     }
     let pagemap = std::fs::File::open("/proc/self/pagemap").ok()?;
     let mut runs = Runs::new();
     for &(first, pages) in &image.sections {
-        let mut entries = vec![0u8; (pages as usize).checked_mul(8)?];
-        let at = ((base.addr() / image.page) as u64)
-            .checked_add(u64::from(first))?
-            .checked_mul(8)?;
+        let mut entries = vec![0u8; pages as usize * 8];
+        let at = ((image.base.addr() / image.page) as u64 + u64::from(first)) * 8;
         pagemap.read_exact_at(&mut entries, at).ok()?;
         for (i, entry) in entries.chunks_exact(8).enumerate() {
             if entry[7] & 0x80 == 0 {

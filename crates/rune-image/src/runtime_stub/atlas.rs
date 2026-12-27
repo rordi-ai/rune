@@ -535,12 +535,6 @@ impl ImageAtlas {
         false
     }
 
-    #[doc(hidden)]
-    #[inline]
-    pub fn clear_defer_reloads(&mut self) -> bool {
-        self.clear()
-    }
-
     #[inline]
     pub fn page_needs_upload(&self, _index: usize) -> bool {
         false

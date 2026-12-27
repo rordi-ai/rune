@@ -114,17 +114,6 @@ impl ImageCache {
     }
 
     #[inline]
-    pub fn rgba_keyed(
-        &self,
-        _key: ImageId,
-        _width: u32,
-        _height: u32,
-        _bytes: impl Into<Arc<[u8]>>,
-    ) -> Image {
-        Image::disabled()
-    }
-
-    #[inline]
     pub fn rgba_into(
         &self,
         _target: &Pixels,

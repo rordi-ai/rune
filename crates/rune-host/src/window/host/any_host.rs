@@ -177,10 +177,6 @@ impl AnyHost for Host {
             main: self.keeps_loop,
         }
     }
-    #[cfg(target_os = "macos")]
-    fn is_on_active_space(&self) -> bool {
-        self.shown_win().is_some_and(|w| crate::platform::reopen::is_on_active_space(&w.window))
-    }
 
     fn wake_deadline(&self) -> Option<Instant> {
         if self.gpu_loss_failed() { return None; }
@@ -272,16 +268,7 @@ impl AnyHost for Host {
     fn quit_cleanup_hook(&mut self, event_loop: &ActiveEventLoop, cleanup: crate::QuitCleanup) { self.in_turn(|h| h.quit_cleanup_hook_in_turn(event_loop, cleanup)) }
     fn vanish(&mut self) {
         self.idle_inhibit.release(); self.release_shortcuts_inhibit();
-        if let Some(w) = self.shown_win() {
-            self.native_handle.capture_vanish_snapshot(|| {
-                crate::window::handle::frame::VanishSnapshot {
-                    placement: crate::window::placement::sample_window_placement(w),
-                    #[cfg(target_os = "macos")]
-                    restorable_state: crate::platform::macos::restorable_state::capture(&w.window),
-                }
-            });
-            w.hide();
-        }
+        if let Some(w) = self.shown_win() { w.hide(); }
     }
     fn release_window_hook(&mut self) { self.notify_window_released(); }
     #[cfg(any(test, feature = "test-hooks", all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
@@ -339,10 +326,6 @@ impl AnyHost for Host {
     fn apply_pending(&mut self, event_loop: &ActiveEventLoop) { self.in_turn(|h| h.apply_pending_in_turn(event_loop)) }
     fn reopen(&mut self, event_loop: &ActiveEventLoop) { self.in_turn(|h| h.reopen_in_turn(event_loop)) }
     fn apply_app_color_scheme(&mut self) { self.sync_app_color_scheme(); }
-    #[cfg(any(target_os = "windows", all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
-    fn apply_app_icon(&mut self) {
-        if let Some(w) = &self.win { crate::platform::app_icon::apply_to_window(&w.window); }
-    }
     #[cfg(all(target_os = "windows", feature = "windows-system-material"))]
     fn on_material_policy_changed(&mut self) { self.in_turn(Self::on_material_policy_changed_in_turn) }
     fn new_events(&mut self, event_loop: &ActiveEventLoop, cause: StartCause) { self.in_turn(|h| h.new_events_in_turn(event_loop, cause)) }

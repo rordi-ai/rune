@@ -95,21 +95,21 @@ const BOUNDS_EPS: f32 = 1e-4;
 }
 
 /// Whether `el` (or any memoized or portaled descendant) introduces a modal focus trap.
-fn el_has_modal(root: &El) -> bool {
-    let mut stack = vec![root];
-    while let Some(el) = stack.pop() {
-        if el.handlers.get().is_some_and(|h| h.modal.is_some()) {
-            return true;
-        }
-        stack.extend(el.children.iter().rev());
-        if let Some(shared) = el.memo_children() {
-            stack.extend(shared.children.iter().rev());
-        }
-        if let Some(p) = el.cold.get().and_then(|c| c.portal.as_deref()) {
-            stack.extend(p.portals.iter().rev().map(|entry| &entry.content));
-        }
+fn el_has_modal(el: &El) -> bool {
+    if el.handlers.get().is_some_and(|h| h.modal.is_some()) {
+        return true;
     }
-    false
+    if let Some(p) = el.cold.get().and_then(|c| c.portal.as_deref())
+        && p.portals.iter().any(|entry| el_has_modal(&entry.content))
+    {
+        return true;
+    }
+    if let Some(shared) = el.memo_children()
+        && shared.children.iter().any(el_has_modal)
+    {
+        return true;
+    }
+    el.children.iter().any(el_has_modal)
 }
 
 #[doc(hidden)] pub fn el_splice_blocker(
@@ -164,36 +164,12 @@ fn el_splice_blocker_inner(
     matched_expected: &mut bool,
     unsupported: &mut bool,
 ) -> Option<RetainedFallbackReason> {
-    enum Step<'a> {
-        Enter {
-            el: &'a El,
-            child_idx: usize,
-            has_interior_scroll: bool,
-            ancestor_input_blocked: bool,
-        },
-        Exit(usize),
+    let prev_len = path_buf.len();
+    if expected_focused_input.is_some() {
+        super::super::path::push_segment(path_buf, el.key.as_deref(), child_idx);
     }
     let focus_in_region = expected_focused_input.is_some() || has_focused_control;
-    let mut stack = vec![Step::Enter {
-        el,
-        child_idx,
-        has_interior_scroll,
-        ancestor_input_blocked,
-    }];
-    while let Some(step) = stack.pop() {
-        let (el, child_idx, has_interior_scroll, ancestor_input_blocked) = match step {
-            Step::Enter { el, child_idx, has_interior_scroll, ancestor_input_blocked } => {
-                (el, child_idx, has_interior_scroll, ancestor_input_blocked)
-            }
-            Step::Exit(prev_len) => {
-                path_buf.truncate(prev_len);
-                continue;
-            }
-        };
-        let prev_len = path_buf.len();
-        if expected_focused_input.is_some() {
-            super::super::path::push_segment(path_buf, el.key.as_deref(), child_idx);
-        }
+    let result = (|| {
         let mut own_scroll = false;
         let mut self_input_blocked =
             ancestor_input_blocked || el.style.is_hidden() || el.flags.has(ElFlags::INERT);
@@ -263,9 +239,8 @@ fn el_splice_blocker_inner(
             }
         }
         let child_scroll = has_interior_scroll || own_scroll;
-        let shared = el.memo_children();
         let mut shared_len = 0usize;
-        if let Some(shared) = shared {
+        if let Some(shared) = el.memo_children() {
             if shared.has_retained {
                 return Some(RetainedFallbackReason::NestedRetained);
             }
@@ -280,28 +255,41 @@ fn el_splice_blocker_inner(
                 }
             }
             shared_len = shared.children.len();
+            for (idx, child) in shared.children.iter().enumerate() {
+                if let Some(reason) = el_splice_blocker_inner(
+                    child,
+                    idx,
+                    child_scroll,
+                    self_input_blocked,
+                    path_buf,
+                    expected_focused_input,
+                    has_focused_control,
+                    matched_expected,
+                    unsupported,
+                ) {
+                    return Some(reason);
+                }
+            }
         }
-        if shared_len == 0 && el.children.is_empty() {
-            path_buf.truncate(prev_len);
-            continue;
+        for (idx, child) in el.children.iter().enumerate() {
+            if let Some(reason) = el_splice_blocker_inner(
+                child,
+                shared_len + idx,
+                child_scroll,
+                self_input_blocked,
+                path_buf,
+                expected_focused_input,
+                has_focused_control,
+                matched_expected,
+                unsupported,
+            ) {
+                return Some(reason);
+            }
         }
-        stack.push(Step::Exit(prev_len));
-        stack.extend(el.children.iter().enumerate().rev().map(|(idx, child)| Step::Enter {
-            el: child,
-            child_idx: shared_len + idx,
-            has_interior_scroll: child_scroll,
-            ancestor_input_blocked: self_input_blocked,
-        }));
-        if let Some(shared) = shared {
-            stack.extend(shared.children.iter().enumerate().rev().map(|(idx, child)| Step::Enter {
-                el: child,
-                child_idx: idx,
-                has_interior_scroll: child_scroll,
-                ancestor_input_blocked: self_input_blocked,
-            }));
-        }
-    }
-    None
+        None
+    })();
+    path_buf.truncate(prev_len);
+    result
 }
 
 #[doc(hidden)] pub fn repair_child_keys(

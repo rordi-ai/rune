@@ -348,7 +348,6 @@ impl PaintKeepBuffersCoreExt for RuntimeCore {
         swap(&mut k.shift, &mut k.prev_shift);
         swap(&mut k.cur_topo, &mut k.prev_topo);
         swap(&mut k.cur_topo_gen, &mut k.prev_topo_gen);
-        swap(&mut k.cur_topo_parked_gen, &mut k.prev_topo_parked_gen);
         swap(&mut k.cur_dense_sub, &mut k.prev_dense_sub);
         k.cur_dense_sub.clear();
         k.prev_dense_preorder = k.cur_dense_preorder;
@@ -447,16 +446,15 @@ impl PaintKeepBuffersCoreExt for RuntimeCore {
         let k = self.paint.keep.or_insert();
         k.cur_virtual_origins.clear();
         k.stepped_virtual_origins.clear();
-        if !self.commit.virtuals.is_empty() {
-            for (path, v) in &self.commit.virtuals {
-                if !v.uses_growth_rows() { continue; }
-                let Some(&cid) = self.tree.path_ids.get(path.as_str()) else { continue };
+        if !self.commit.virtuals.is_empty() && !self.motion.stacks.is_empty() {
+            for &cid in self.motion.stacks.keys() {
                 let Some(ci) = self.tree.slot_of_id(cid) else { continue };
                 if ci >= n { continue; }
                 let cn = self.tree.node(ci);
                 if cn.virtual_list()
-                    && cn.path == path.as_str()
-                    && (cn.growth.is_none() || self.motion.stacks.contains_key(&cid))
+                    && cn.growth.is_some()
+                    && let Some(v) = self.commit.virtuals.get(cn.path.as_str())
+                    && v.uses_growth_rows()
                 {
                     k.cur_virtual_origins.push((cid, v.scene_origin()));
                 }

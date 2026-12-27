@@ -1,1 +1,0 @@
-- Runtime: honor `Tx::live_only()` in `Tx::capture_frame`, `Tx::capture_subtree`, and `Tx::after_presented` callbacks so callers that do not change view-read state skip re-running the view, and extract queued-action handler metadata into `runtime/input/action/meta.rs` (#11832).

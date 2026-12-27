@@ -177,8 +177,7 @@ fn is_live_committed_reveal_target(
 ///
 /// Even if that node unmounts during this commit, `finish_scroll_requests` calls `reveal_row` and
 /// `hydrate_virtual_prefixes_for_reveal` against the newly committed tree afterward; if a list is
-/// unversioned, `keep_prefix_target` rejects continuation; on a `virtual_rows_version` bump, the
-/// hydrated prefix keys are re-verified and any mismatch falls back to full hydration.
+/// unversioned or changes `virtual_rows_version`, `keep_prefix_target` already rejects continuation.
 pub(super) fn has_pending_scroll_request(m: &Measurement<'_>, scroll_path: &str, tx: &Tx) -> bool {
     if m.scroll_requests.owns_anchor(scroll_path)
         || m.scroll_requests.reveals().any(|r| {
@@ -319,13 +318,11 @@ pub(super) fn frame0_prefix_cap(ctx: &PrefixContext<'_>) -> Option<usize> {
 }
 
 /// Continuation prefix target for an already prefix-bootstrapped list when either state is
-/// unchanged or the list carries `virtual_rows_version` with the same logical row count.
-/// When `virtual_rows_version` changed, `keys_trusted` stays `false` so the caller verifies the
-/// hydrated prefix keys in `O(prefix)` and falls back to full hydration if any prefix key changed.
+/// unchanged or `virtual_rows_version` matches the previous commit.
 pub(super) fn keep_prefix_target(ctx: &PrefixContext<'_>, has_frame0_cap: bool) -> Option<usize> {
     let total = ctx.prev_prefix_total?;
     let keep_eligible = !has_frame0_cap
-        && (ctx.state_unchanged || (ctx.version.is_some() && ctx.prev_version.is_some()))
+        && (ctx.state_unchanged || (ctx.version.is_some() && ctx.version == ctx.prev_version))
         && total == ctx.rows.count
         && !ctx.v.keys.is_empty()
         && ctx.v.keys.len() < ctx.rows.count

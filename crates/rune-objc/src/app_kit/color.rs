@@ -13,14 +13,16 @@ use crate::core_graphics::{CGColor, CGColorRef, CGColorSpace, CGColorSpaceRef};
 use crate::core_text::CTFont;
 #[cfg(feature = "foundation")]
 use crate::foundation::NSDictionary;
+#[cfg(feature = "foundation")]
 use crate::macros::responds_to;
 use crate::retained::Retained;
 #[cfg(feature = "foundation")]
 use crate::runtime::AnyObject;
 use crate::runtime::{CGFloat, NSInteger};
-use crate::{class, msg_send, sel};
+#[cfg(feature = "foundation")]
+use crate::sel;
+use crate::{class, msg_send};
 
-use super::enums::NSColorType;
 use super::sys::{NSColor, NSColorSpace, NSFont};
 use super::types::NSFontWeight;
 
@@ -242,31 +244,13 @@ impl NSColor {
             .expect("+[NSColor colorWithColorSpace:components:count:] returned NULL")
     }
 
-    /// Returns the color's representation kind (`type`, macOS 10.13+; `None` if unavailable).
+    /// Returns the color's `NSColorSpace` (`colorSpace`).
     #[inline]
-    pub fn color_type(&self) -> Option<NSColorType> {
-        let obj = self.as_objc_ptr();
+    pub fn color_space(&self) -> Retained<NSColorSpace> {
         // SAFETY: `self` is a valid `NSColor`.
-        if !unsafe { responds_to(obj, sel!(type)) } {
-            return None;
-        }
-        // SAFETY: Verified above that `self` responds to `type`.
-        Some(unsafe { msg_send![obj, type] })
-    }
-
-    /// Returns the color's `NSColorSpace` (`colorSpace`), or `None` if the color
-    /// is not component-based (for example, a catalog or pattern color such as
-    /// [`Self::label_color`] or [`Self::window_background_color`]).
-    #[inline]
-    pub fn color_space(&self) -> Option<Retained<NSColorSpace>> {
-        if self.color_type() != Some(NSColorType::ComponentBased) {
-            return None;
-        }
-        // SAFETY: `self` is a valid component-based `NSColor`, so `colorSpace`
-        // does not raise `NSInvalidArgumentException`.
         let raw: *mut NSColorSpace = unsafe { msg_send![self.as_objc_ptr(), colorSpace] };
-        // SAFETY: Retains the returned color space if non-null.
-        unsafe { Retained::retain_raw(raw) }
+        // SAFETY: Retains the returned color space.
+        unsafe { Retained::retain_raw(raw) }.expect("NSColor.colorSpace returned NULL")
     }
 
     /// Returns a retained `CGColor` equivalent (`CGColor`).

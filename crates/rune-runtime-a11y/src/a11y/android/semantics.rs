@@ -506,8 +506,7 @@ fn count_table_rows_and_cols(
     row_count: &mut usize,
     max_cols: &mut usize,
 ) {
-    let mut stack: Vec<NodeId> = children.iter().rev().copied().collect();
-    while let Some(cid) = stack.pop() {
+    for &cid in children {
         let Some(child) = tree.entry(cid).map(|e| &e.node) else {
             continue;
         };
@@ -522,7 +521,14 @@ fn count_table_rows_and_cols(
                 }
             }
             Role::RowGroup | Role::GenericContainer => {
-                stack.extend(child.children().iter().rev().copied());
+                count_table_rows_and_cols(
+                    child.children(),
+                    tree,
+                    focus,
+                    count_cols,
+                    row_count,
+                    max_cols,
+                );
             }
             _ => {}
         }
@@ -531,8 +537,7 @@ fn count_table_rows_and_cols(
 
 fn count_row_cells(row: &Node, tree: &A11yTree, focus: Option<NodeId>) -> usize {
     let mut total = 0usize;
-    let mut stack: Vec<NodeId> = row.children().iter().rev().copied().collect();
-    while let Some(cid) = stack.pop() {
+    for &cid in row.children() {
         let Some(child) = tree.entry(cid).map(|e| &e.node) else {
             continue;
         };
@@ -542,7 +547,7 @@ fn count_row_cells(row: &Node, tree: &A11yTree, focus: Option<NodeId>) -> usize 
         if is_cell_role(child.role()) {
             total += child.column_span().unwrap_or(1).max(1);
         } else if child.role() == Role::GenericContainer {
-            stack.extend(child.children().iter().rev().copied());
+            total += count_row_cells(child, tree, focus);
         }
     }
     total
@@ -570,8 +575,7 @@ fn scan_list_items(
     focus: Option<NodeId>,
     scan: &mut ListScan,
 ) {
-    let mut stack: Vec<NodeId> = children.iter().rev().copied().collect();
-    while let Some(cid) = stack.pop() {
+    for &cid in children {
         let Some(child) = tree.entry(cid).map(|e| &e.node) else {
             continue;
         };
@@ -583,7 +587,7 @@ fn scan_list_items(
             || (child_role == Role::Group && child.size_of_set().is_none())
             || child_role == Role::RowGroup
         {
-            stack.extend(child.children().iter().rev().copied());
+            scan_list_items(child.children(), container_role, tree, focus, scan);
             continue;
         }
         if is_collection_item_in(child_role, container_role) || child.position_in_set().is_some() {
