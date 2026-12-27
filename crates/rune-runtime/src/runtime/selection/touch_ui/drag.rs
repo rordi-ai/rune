@@ -109,7 +109,8 @@ impl RuntimeCore {
         self.edit.stop_edge_scroll();
         self.edit.handle_drag = HandleDrag::Idle;
 
-        if let Some(i) = self.focused_index()
+        if !self.touch_ui_on_selectable()
+            && let Some(i) = self.focused_index()
             && !self.subtree_exiting(i)
             && !self.node_disabled(i)
             && self.allowed(i)

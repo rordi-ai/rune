@@ -75,10 +75,11 @@ impl RuntimeCore {
         nodes: Option<&[Node]>,
         ranges: Option<&[SelectedRange]>,
     ) -> Option<TouchSelectionSnapshot> {
-        if let Some(snap) = self.field_touch_selection_snapshot_opt(nodes) {
-            return Some(snap);
+        if self.pointer.touch_in_select_drag() {
+            return None;
         }
         self.selectable_touch_selection_snapshot_opt(nodes, ranges)
+            .or_else(|| self.field_touch_selection_snapshot_opt(nodes))
     }
 
     /// Once a frame (or after programmatic scroll requests): whether a live

@@ -578,3 +578,89 @@ fn touch_selection_handles_and_kind_match_full_snapshot() {
     assert_eq!(srt.core().touch_selection_kind_and_rev().map(|(k, _)| k), Some(TouchSelectionKind::SelectableRange));
     check(&srt, "selectable-range");
 }
+
+/// A focused field keeps its caret while a long press selects page text: the handles and the Copy
+/// menu belong to the page text until the field is touched again.
+#[test]
+fn page_selection_places_handles_and_menu_while_a_field_is_focused() {
+    use crate::text;
+
+    struct S {
+        edit: TextEdit,
+        seen: std::cell::RefCell<Option<TouchSelectionSnapshot>>,
+    }
+    fn view(s: &S, cx: &mut Cx<S>) -> El {
+        *s.seen.borrow_mut() = cx.touch_selection_snapshot();
+        let style = TextStyle::new(14.0, 400.0).lh(20.0);
+        col().size(300.0, 300.0)
+            .child(text("rendering order").font(style).key("msg").selectable(true))
+            .child(el().size(300.0, 200.0))
+            .child(text_input(&s.edit, style).key("ed").on_edit(|s: &mut S| &mut s.edit).size(280.0, 28.0))
+    }
+    fn hold<S: 'static>(rt: &mut Runtime<S>, x: f32, y: f32, at: f64) {
+        rt.touch(1, crate::TouchPhase::Started, x, y, at);
+        rt.frame(0.6);
+        rt.touch(1, crate::TouchPhase::Ended, x, y, at + 0.6);
+        rt.frame(0.0);
+    }
+
+    for (label, range) in [("caret", (5, 5)), ("range", (0, 5))] {
+        let edit = TextEdit::new("draft text");
+        let mut rt = Runtime::new(S { edit, seen: Default::default() }, view, (300.0, 300.0), Env::new(true, 1.0));
+        rt.core_mut().host.text_menus = true;
+        rt.frame(0.0);
+        rt.update(|s, _| { s.edit.focused = true; s.edit.set_selection(range.0, range.1); });
+        rt.frame(0.0);
+        let field_top = rt.presented("ed").unwrap().0[1];
+        let msg = rt.presented("msg").unwrap().0;
+        let (mx, my) = (msg[0] + 10.0, msg[1] + msg[3] * 0.5);
+
+        hold(&mut rt, mx, my, 0.0);
+        assert_eq!(rt.selected_text().as_deref(), Some("rendering"), "{label}");
+        assert!(rt.state.edit.focused, "{label}: the field keeps focus");
+        let snap = rt.core().touch_selection_snapshot().expect("page selection");
+        assert_eq!(snap.kind, TouchSelectionKind::SelectableRange, "{label}");
+        assert!(snap.can_copy && !snap.editable, "{label}");
+        let [_, top, _, bottom] = snap.content_rect;
+        assert!(top >= msg[1] - 1.0 && bottom <= msg[1] + msg[3] + 1.0 && bottom < field_top, "{label}: {top}..{bottom}");
+        assert_eq!(rt.core().touch_selection_kind_and_rev(), Some((snap.kind, snap.revision)), "{label}");
+        assert_eq!(rt.core().touch_selection_handles().map(|s| s.kind), Some(snap.kind), "{label}");
+        rt.update(|_, _| {});
+        rt.frame(0.0);
+        assert_eq!(rt.state.seen.borrow().map(|s| s.kind), Some(snap.kind), "{label}: in-tree read");
+
+        // Dragging a handle, then reopening the menu, still acts on the page text.
+        let menu = rt.core_mut().take_text_menu().expect("Copy menu").menu;
+        assert!(menu.find("copy").is_some() && menu.find("paste").is_none(), "{label}");
+        rt.resolve_popup(None).unwrap();
+        assert!(rt.core_mut().touch_handle_grab(Handle::End, snap.end.unwrap().x, my), "{label}");
+        {
+            let (core, mut app) = rt.split_mut();
+            assert!(core.touch_handle_drag(&mut app, msg[0] + 280.0, my), "{label}");
+        }
+        rt.core_mut().touch_handle_release();
+        rt.frame(0.0);
+        assert_eq!(rt.selected_text().as_deref(), Some("rendering order"), "{label}");
+        assert_eq!(rt.state.edit.range(), range, "{label}: the field's own selection stays");
+        {
+            let (core, mut app) = rt.split_mut();
+            assert!(core.open_selection_text_menu(&mut app), "{label}");
+        }
+        let menu = rt.core_mut().take_text_menu().expect("reopened menu").menu;
+        assert!(menu.find("copy").is_some_and(|i| i.is_enabled()) && menu.find("paste").is_none(), "{label}");
+        rt.resolve_popup(None).unwrap();
+
+        // Touching the field again hands the handles back to it, by tap or by long press.
+        let (ex, ey) = rt.find("ed").unwrap();
+        if label == "caret" {
+            rt.touch(1, crate::TouchPhase::Started, ex, ey, 5.0);
+            rt.touch(1, crate::TouchPhase::Ended, ex, ey, 5.05);
+            rt.frame(0.0);
+        } else {
+            hold(&mut rt, ex, ey, 5.0);
+        }
+        assert_eq!(rt.selected_text(), None, "{label}: the page selection is gone");
+        let back = rt.core().touch_selection_snapshot().expect("field again");
+        assert_ne!(back.kind, TouchSelectionKind::SelectableRange, "{label}");
+    }
+}

@@ -280,6 +280,10 @@ impl RuntimeCore {
         let focus_changed = self.kbd.focus.path() != Some(path.as_str());
         if focus_changed {
             self.set_focus(app, Some(path.clone()), false);
+        } else if select_word {
+            // Moving focus here would clear selected page text, as a tap on the field does; a long
+            // press on the field that already has focus has to do it itself.
+            self.clear_text_selection();
         }
         let (changed_sel, hit_offset) = {
             let Some(e) = access(app.states()) else { return false };

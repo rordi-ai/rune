@@ -64,32 +64,42 @@ fn turn_caret_segment(x: f32, top: f32, h: f32, turn: Option<Turn>, s: f32) -> O
 }
 
 impl RuntimeCore {
-    /// Clipped handle anchors and toolbar content rect for the active field or selectable text,
-    /// in window points (after zoom). Returns `None` when nothing has a touch-selectable caret or
-    /// range.
+    /// Whether the touch handles and text menu belong to selected `El::selectable` text rather
+    /// than the focused field. A long press on page text leaves a field focused, and touching the
+    /// field clears the page selection, so a live page selection is always the newer one.
+    #[doc(hidden)] pub fn touch_ui_on_selectable(&self) -> bool {
+        self.selectable_touch_selection_kind_and_rev().is_some()
+    }
+
+    /// Clipped handle anchors and toolbar content rect for selected selectable text, else the
+    /// focused field, in window points (after zoom). Returns `None` when nothing has a
+    /// touch-selectable caret or range, and while a hold-drag is still widening a selection.
     #[doc(hidden)] pub fn touch_selection_snapshot(&self) -> Option<TouchSelectionSnapshot> {
-        if let Some(snap) = self.field_touch_selection_snapshot(true) {
-            return Some(snap);
+        if self.pointer.touch_in_select_drag() {
+            return None;
         }
         self.selectable_touch_selection_snapshot(true)
+            .or_else(|| self.field_touch_selection_snapshot(true))
     }
 
     /// Like [`Self::touch_selection_snapshot`], omitting `content_rect` (always `[0.0; 4]`) so
     /// callers that only sync handle anchors skip full-range `range_boxes` walks.
     #[doc(hidden)] pub fn touch_selection_handles(&self) -> Option<TouchSelectionSnapshot> {
-        if let Some(snap) = self.field_touch_selection_snapshot(false) {
-            return Some(snap);
+        if self.pointer.touch_in_select_drag() {
+            return None;
         }
         self.selectable_touch_selection_snapshot(false)
+            .or_else(|| self.field_touch_selection_snapshot(false))
     }
 
     /// Returns `(kind, revision)` matching [`Self::touch_selection_snapshot`] without running
     /// caret or `range_boxes` queries for standard text layouts.
     #[doc(hidden)] pub fn touch_selection_kind_and_rev(&self) -> Option<(TouchSelectionKind, u64)> {
-        if let Some(kind_rev) = self.field_touch_selection_kind_and_rev() {
-            return Some(kind_rev);
+        if self.pointer.touch_in_select_drag() {
+            return None;
         }
         self.selectable_touch_selection_kind_and_rev()
+            .or_else(|| self.field_touch_selection_kind_and_rev())
     }
 
     fn field_touch_selection_kind_and_rev(&self) -> Option<(TouchSelectionKind, u64)> {
@@ -549,8 +559,8 @@ impl RuntimeCore {
         }
     }
 
-    /// Queues a fresh native text menu (`text_menu: true`) for the currently focused field or
-    /// non-empty `El::selectable` selection without moving the caret or selection. Used when
+    /// Queues a fresh native text menu (`text_menu: true`) for the non-empty `El::selectable`
+    /// selection or else the currently focused field, without moving the caret or selection. Used when
     /// reopening the Android floating `ActionMode` or iOS edit menu after a handle drag, Select
     /// All, or tapping the caret handle.
     #[doc(hidden)] pub fn open_selection_text_menu(&mut self, app: &mut dyn AppDriver) -> bool {
@@ -572,7 +582,8 @@ impl RuntimeCore {
         } else {
             self.dismiss_front_text_menu();
         }
-        if let Some(i) = self.focused_index()
+        if !self.touch_ui_on_selectable()
+            && let Some(i) = self.focused_index()
             && !self.subtree_exiting(i)
             && !self.node_disabled(i)
             && self.tree.node(i).input.as_deref().is_some_and(|inp| inp.access.is_some() && inp.edit.preedit().is_none())
