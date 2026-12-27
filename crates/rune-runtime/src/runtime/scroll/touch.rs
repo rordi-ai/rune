@@ -659,7 +659,7 @@ impl RuntimeCore {
                     let moved = !before.is_finite() || (*offset - before).abs() > 1e-6;
                     let axis = if horizontal { 0 } else { 1 };
                     st.clear_fling_axis(axis);
-                    if !horizontal { st.mode = st.mode.to_rest(); }
+                    if !horizontal { st.mode = st.mode.to_rest(); st.let_down &= !moved; }
                     if moved {
                         st.moved();
                         st.note_source(crate::ScrollSource::Direct);
@@ -675,6 +675,7 @@ impl RuntimeCore {
                 }
                 TouchEffect::Hold { id, horizontal, overflow } => {
                     if self.is_touch_viewport_hidden(id) { continue; }
+                    if !horizontal { self.carry_with_end(id, overflow); }
                     let curve = self.pointer.touch_scroll().map_or(StretchCurve::Touch, TouchScroll::curve);
                     let allow_rubber = self.allows_rubber_band(id, horizontal);
                     let trackpad_hold = self.scroll.trackpad_state().holds_viewport(id, horizontal, self.pointer.touch_scroll());
@@ -707,6 +708,7 @@ impl RuntimeCore {
                 }
                 TouchEffect::Coast { id, horizontal, overflow, dt, touch_origin } => {
                     if self.is_touch_viewport_hidden(id) { continue; }
+                    if !horizontal { self.carry_with_end(id, overflow); }
                     let curve = self.pointer.touch_scroll().map_or(StretchCurve::Touch, TouchScroll::curve);
                     let allow_rubber = self.allows_rubber_band(id, horizontal);
                     let (track_hand, now) = (self.tracks_hand_scroll_hover(), self.clock);

@@ -39,6 +39,26 @@ impl RuntimeCore {
         }
     }
 
+    /// A touch or its coast brought a `stick_bottom` viewport back to its end, and the end moved on
+    /// to `overflow` before the motion settled: the offset goes with it, keeping any stretch past
+    /// it, so the viewport comes to rest at its end and follows it again. One a finger only rests
+    /// on (still pinned), one heading back up, or one its app released stays where it is.
+    pub(crate) fn carry_with_end(&mut self, id: NodeId, overflow: f64) {
+        let stick = self.tree.slot_of_id(id)
+            .and_then(|i| self.tree.node(i).scroll)
+            .is_some_and(|s| s.stick_bottom);
+        let Some(st) = self.scroll.scrolls.get_mut(&id).filter(|st| stick && !st.pinned() && !st.let_down) else { return };
+        let (end, next) = (super::snap::clamp_max(st.max), super::snap::clamp_max(overflow));
+        let past = st.offset - end;
+        let at_end = past > 1e-6 || (past >= -0.5 && st.coast() >= 0.0);
+        if next <= end || !at_end { return; }
+        let grown = next - end;
+        st.offset += grown;
+        st.max = next;
+        st.note_source(crate::ScrollSource::Programmatic);
+        self.step_touch(scroll_touch::TouchEvent::AnchorShift { id, horizontal: false, delta: grown });
+    }
+
     /// `Tx::release_stick_bottom`: detaches each named `stick_bottom` vertical viewport from
     /// bottom-following without changing its scroll offset, halts any in-flight glide to the
     /// bottom, and marks pending reveals on that viewport detached. Returns the released viewport

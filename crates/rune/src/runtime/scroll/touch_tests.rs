@@ -1048,3 +1048,82 @@ fn a_touch_that_never_pans_keeps_a_bottom_viewport_following() {
     let (_, gap, pinned) = run("swipe", 12, 2.0, [0.0, 90.0], false);
     assert!(gap > 90.0 && pinned == Some(false), "a swipe up lets go of the end: {gap} {pinned:?}");
 }
+
+/// A swipe back to the end of a stick-to-bottom viewport takes up following again, however much
+/// its content grew under the drag, the coast or the bounce. One that stops short, or leaves
+/// again, stays where the reader put it.
+#[test]
+fn a_swipe_back_to_the_end_follows_content_that_grows_meanwhile() {
+    use crate::{ScrollSpec, TouchPhase, col, el};
+
+    const FRAME: f64 = 1.0 / 60.0;
+
+    fn view(tail: &f32, _: &mut Cx<f32>) -> El {
+        col().key("chat").size(300.0, 300.0).scroll(ScrollSpec::stick_bottom())
+            .child(col().w_full().child(el().w_full().h(2000.0)).child(el().key("tail").w_full().h(*tail)))
+    }
+    struct Hand { rt: Runtime<f32>, t: f64, n: u32, grow: f32, every: u32 }
+    impl Hand {
+        fn frame(&mut self) {
+            self.n += 1;
+            if self.n % self.every == 0 {
+                let grow = self.grow;
+                self.rt.update(|tail, _| *tail += grow);
+            }
+            self.t += FRAME;
+            self.rt.frame(FRAME);
+        }
+        /// Drags by each of `legs` (points, frames), then lifts and waits `rest` frames.
+        fn swipe(&mut self, legs: &[(f32, u32)], rest: u32) {
+            let mut y = 150.0;
+            self.rt.touch(1, TouchPhase::Started, 150.0, y, self.t);
+            for &(by, frames) in legs {
+                for _ in 0..frames {
+                    #[allow(clippy::cast_precision_loss)]
+                    { y += by / frames as f32; }
+                    self.frame();
+                    self.rt.touch(1, TouchPhase::Moved, 150.0, y, self.t);
+                }
+            }
+            self.rt.touch(1, TouchPhase::Ended, 150.0, y, self.t);
+            for _ in 0..rest { self.frame(); }
+        }
+        fn gap(&self) -> f64 {
+            self.rt.scroll_max_f64("chat").unwrap().1 - self.rt.scroll_offset_f64("chat").unwrap().1
+        }
+    }
+    let run = |swipes: &[(&[(f32, u32)], u32)], grow: f32, every: u32| {
+        let mut rt = Runtime::new(100.0, view, (300.0, 300.0), Env::new(true, 1.0));
+        rt.frame(0.0);
+        let mut hand = Hand { rt, t: 1.0, n: 0, grow, every };
+        for (legs, rest) in swipes { hand.swipe(legs, *rest); }
+        for _ in 0..180 { hand.frame(); }
+        (hand.gap(), hand.rt.scroll_pinned("chat"))
+    };
+
+    let up: (&[(f32, u32)], u32) = (&[(90.0, 12), (0.0, 8)], 20);
+    let gestures: [(&str, Vec<(&[(f32, u32)], u32)>); 5] = [
+        ("one flick", vec![up, (&[(-140.0, 6)], 0)]),
+        ("three quick flicks", vec![up, (&[(-140.0, 6)], 9), (&[(-140.0, 6)], 9), (&[(-140.0, 6)], 0)]),
+        ("slow drag past the end", vec![up, (&[(-420.0, 40), (0.0, 12)], 0)]),
+        ("drag past the end and hold", vec![up, (&[(-240.0, 20), (0.0, 60)], 0)]),
+        ("hold on the bounce", vec![up, (&[(-140.0, 6)], 6), (&[(0.0, 20)], 0)]),
+    ];
+    let mut lost = Vec::new();
+    for (label, swipes) in &gestures {
+        for (grow, every) in [(0.0, 1), (0.5, 1), (2.0, 1), (24.0, 10)] {
+            let after = run(swipes, grow, every);
+            if after != (0.0, Some(true)) { lost.push((*label, grow, every, after)); }
+        }
+    }
+    assert!(lost.is_empty(), "(gesture, growth, every n frames, (gap, following)): {lost:#?}");
+
+    for (label, swipes) in [
+        ("stops short", vec![up, (&[(-30.0, 12), (0.0, 12)][..], 0)]),
+        ("back past the end, then up again", vec![up, (&[(-200.0, 20), (260.0, 20), (0.0, 12)][..], 0)]),
+        ("flicks up from the end", vec![(&[(60.0, 5)][..], 0)]),
+    ] {
+        let (gap, pinned) = run(&swipes, 2.0, 1);
+        assert!(gap > 300.0 && pinned == Some(false), "{label}: {gap} {pinned:?}");
+    }
+}
