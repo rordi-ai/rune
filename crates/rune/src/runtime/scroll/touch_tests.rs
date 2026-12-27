@@ -991,3 +991,60 @@ fn touch_scroll_start_reports_caught_momentum_overscroll_and_rtl_velocity_sign()
     assert_eq!(rtl.caught, Some(CaughtScroll { id: strip_rtl, horizontal: true, velocity: 500.0 }));
     assert_eq!(rt_rtl.core().caught_finger_velocity(rtl.caught.unwrap()), 500.0);
 }
+
+/// A stick-to-bottom viewport keeps following its end after a touch that never panned it, however
+/// much its content grew while the finger was down. A swipe up still lets go of the end.
+#[test]
+fn a_touch_that_never_pans_keeps_a_bottom_viewport_following() {
+    use crate::{ScrollSpec, TouchPhase, col, el, row};
+
+    const FRAME: f64 = 1.0 / 60.0;
+
+    fn view(tail: &f32, _: &mut Cx<f32>) -> El {
+        let code = row().key("code").w_full().h(60.0).scroll_x().child(el().w(900.0).h(60.0));
+        col().key("chat").size(300.0, 300.0).scroll(ScrollSpec::stick_bottom())
+            .child(col().w_full().child(el().w_full().h(600.0)).child(code).child(el().key("tail").w_full().h(*tail)))
+    }
+    // Every gesture starts on blank space, except the sideways swipe on the code.
+    let run = |label: &str, frames: usize, grow: f32, path: [f32; 2], cancelled: bool| {
+        let mut rt = Runtime::new(100.0, view, (300.0, 300.0), Env::new(true, 1.0));
+        rt.frame(0.0);
+        assert_eq!(rt.scroll_pinned("chat"), Some(true), "{label}: opens at its end");
+        let gap = |rt: &Runtime<f32>| rt.scroll_max_f64("chat").unwrap().1 - rt.scroll_offset_f64("chat").unwrap().1;
+        let y = if path[0] != 0.0 { 170.0 } else { 250.0 };
+        rt.touch(1, TouchPhase::Started, 150.0, y, 1.0);
+        for f in 1..=frames {
+            rt.update(|tail, _| *tail += grow);
+            #[allow(clippy::cast_precision_loss)]
+            let part = f as f32 / frames as f32;
+            if path != [0.0; 2] {
+                rt.touch(1, TouchPhase::Moved, 150.0 + path[0] * part, y + path[1] * part, 1.0 + f as f64 * FRAME);
+            }
+            rt.frame(FRAME);
+        }
+        let end = if cancelled { TouchPhase::Cancelled } else { TouchPhase::Ended };
+        rt.touch(1, end, 150.0 + path[0], y + path[1], 1.0 + (frames + 1) as f64 * FRAME);
+        rt.frame(FRAME);
+        let lifted = gap(&rt);
+        for _ in 0..90 {
+            rt.update(|tail, _| *tail += 2.0);
+            rt.frame(FRAME);
+        }
+        (lifted, gap(&rt), rt.scroll_pinned("chat"))
+    };
+
+    let lost: Vec<_> = [
+        ("hold", 54, 2.0, [0.0, 0.0], false),
+        ("tap during growth", 5, 4.0, [0.0, 0.0], false),
+        ("hold with no growth", 54, 0.0, [0.0, 0.0], false),
+        ("cancelled hold", 54, 2.0, [0.0, 0.0], true),
+        ("sideways swipe on code", 12, 2.0, [-80.0, 0.0], false),
+    ]
+    .into_iter()
+    .map(|(label, frames, grow, path, cancelled)| (label, run(label, frames, grow, path, cancelled)))
+    .filter(|(_, after)| *after != (0.0, 0.0, Some(true)))
+    .collect();
+    assert!(lost.is_empty(), "(gap at the lift, gap later, following): {lost:?}");
+    let (_, gap, pinned) = run("swipe", 12, 2.0, [0.0, 90.0], false);
+    assert!(gap > 90.0 && pinned == Some(false), "a swipe up lets go of the end: {gap} {pinned:?}");
+}

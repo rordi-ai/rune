@@ -1,0 +1,1 @@
+- **A touch that doesn't scroll keeps a `stick_bottom` viewport following its end.** When content grew while a finger was down, lifting it (after a hold on blank space, a tap, or a sideways swipe on a horizontal scroller inside) left the viewport where it stood, and later content arrived out of sight. It now goes on following its end. A vertical pan still lets go of it.

@@ -516,7 +516,8 @@ impl RuntimeCore {
                 st.x.motion = XMotion::Rest;
             } else {
                 st.max = hi;
-                st.land(stick);
+                // Still pinned, it was never panned: it goes on following its end.
+                if !(stick && st.pinned()) { st.land(stick); }
             }
             st.clear_fling_axis(if p.horizontal() { 0 } else { 1 });
             if moved {
@@ -609,6 +610,14 @@ impl RuntimeCore {
                         let (off, max) = sanitize_axis(st, horizontal);
                         (if horizontal { st.x.toward(clamped) as f32 } else { -clamped as f32 }, off, max)
                     }) else { continue };
+                    // A pan unpins the viewport it moves, so one still pinned was only touched: it goes on
+                    // following its end, even when content grew past it under the finger.
+                    if !horizontal && clean_v == 0.0 && off <= max
+                        && self.scroll.scrolls.get(&id).is_some_and(ScrollState::pinned)
+                    {
+                        *self.pointer.touch_scroll_mut() = None;
+                        continue;
+                    }
                     let at_wall = !self.allows_rubber_band(id, horizontal)
                         && ((off <= 0.0 && offset_vel < 0.0) || (off >= max && offset_vel > 0.0));
                     if at_wall {
