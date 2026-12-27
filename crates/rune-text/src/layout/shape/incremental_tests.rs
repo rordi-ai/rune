@@ -178,7 +178,7 @@ fn make_trak_font_system() -> TextSystem {
     )
 }
 
-fn assert_layout_0ulp(label: &str, a: &BrokenParagraph, b: &BrokenParagraph, text: &str, size: f32) {
+pub(in crate::layout::shape) fn assert_layout_0ulp(label: &str, a: &BrokenParagraph, b: &BrokenParagraph, text: &str, size: f32) {
     assert_eq!(a.len(), b.len(), "{label}: line count");
     assert_eq!(a.width().to_bits(), b.width().to_bits(), "{label}: width");
     assert_eq!(a.full_width().to_bits(), b.full_width().to_bits(), "{label}: full_width");

@@ -80,6 +80,7 @@ impl TextSystem {
         self.ascii = Default::default();
         self.tabular.release();
         self.incremental_edit.clear();
+        self.styled_tail.clear();
         self.font_state.release_primary_caches();
         self.last_plain_hit = None;
         self.engine_scratch.reset();

@@ -108,6 +108,15 @@ impl TextSystem {
         ) {
             return l;
         }
+        let styled = styled_tail::Mode {
+            scale, max_width, align, keep, no_wrap_analysis, allow_keyboard_route, byte_order, base,
+            cache, plain_single, shape_key, key, generation: g,
+            eligible: keep != Keep::Secret && !spec.redacted && stamp_id && no_inline_extras
+                && !has_indented_blocks && !fit && !pretty,
+        };
+        if let Some(l) = self.try_layout_styled_tail(spec, &styled, prev_hint) {
+            return l;
+        }
         let scan = prepare::TextScanFlags::scan(text);
         if scan.is_ascii_or_ui_punct
             && !scan.has_ctrl
@@ -440,6 +449,7 @@ impl TextSystem {
                 no_wrap_analysis, allow_keyboard_route, shape_key, key, &finished, owned_span, cert,
             );
         }
+        self.record_styled_tail(spec, &styled, &finished);
         finished
     }
 

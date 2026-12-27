@@ -32,6 +32,7 @@ impl TextSystem {
         self.ascii.clear();
         self.tabular.clear();
         self.incremental_edit.clear();
+        self.styled_tail.clear();
         self.last_paragraphs = None;
     }
 

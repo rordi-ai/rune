@@ -302,7 +302,7 @@ fn tight_edit_bounds(
 }
 
 #[inline]
-fn build_incremental_break_params(
+pub(super) fn build_incremental_break_params(
     shaped: &crate::engine::ShapedParagraph,
     text: &str,
     spec: &TextInput<'_>,
@@ -777,7 +777,7 @@ impl TextSystem {
 
 #[cfg(test)]
 #[path = "incremental_tests.rs"]
-mod tests;
+pub(super) mod tests;
 
 #[cfg(test)]
 #[path = "incremental_budget_tests.rs"]

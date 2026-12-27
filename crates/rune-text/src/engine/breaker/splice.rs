@@ -127,8 +127,10 @@ pub(crate) fn rebreak_incremental_from(
         || !old.large_line_item_lens.is_empty()
         || !old.shaped.inline_boxes.is_empty()
         || !new_shaped.inline_boxes.is_empty()
-        || !old.shaped.isolate_events.is_empty()
-        || !new_shaped.isolate_events.is_empty()
+        // Isolates left open on an earlier line reorder a later one, so old lines after the edit
+        // cannot be reused. Text changed up to the end has none.
+        || (diff.diff_end_old_byte < old.shaped.text_len as usize
+            && !(old.shaped.isolate_events.is_empty() && new_shaped.isolate_events.is_empty()))
         || !old.shaped.para_base_levels.is_empty()
         || !new_shaped.para_base_levels.is_empty()
         || old.shaped.logical_item_count() != old.shaped.runs.len()

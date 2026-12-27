@@ -1,0 +1,1 @@
+- Text added to the end of a long paragraph with bold, italic, resized or inline-code spans, such as a streamed Markdown reply, now shapes only its last few styled words and breaks only its last lines instead of laying the whole paragraph out on every update. Layouts are unchanged.

@@ -715,6 +715,7 @@ pub(crate) use cold::printable_ascii_fully_covered_rune;
 #[cfg(test)]
 pub(crate) use cold::take_plain_ascii_fast_hits;
 pub(crate) mod prepare;
+pub(crate) mod styled_tail;
 
 #[cfg(test)]
 #[path = "rebreak_tests.rs"]

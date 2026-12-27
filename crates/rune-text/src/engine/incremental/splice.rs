@@ -262,17 +262,17 @@ fn sum_cluster_advances(clusters: &[ShapedCluster], ligs: &[(u32, f32)], start: 
     sum
 }
 
-struct RunEmitter {
-    runs: Vec<ShapedRun>,
-    run_style_indices: Vec<u32>,
-    faces: Vec<ShapedFace>,
-    font_metrics: Vec<FontMetrics>,
-    normalized_coords: Vec<i16>,
-    large_run_coords: Vec<(u32, u32, u32)>,
+pub(super) struct RunEmitter {
+    pub(super) runs: Vec<ShapedRun>,
+    pub(super) run_style_indices: Vec<u32>,
+    pub(super) faces: Vec<ShapedFace>,
+    pub(super) font_metrics: Vec<FontMetrics>,
+    pub(super) normalized_coords: Vec<i16>,
+    pub(super) large_run_coords: Vec<(u32, u32, u32)>,
 }
 
 impl RunEmitter {
-    fn from_old(old: &ShapedParagraph, cap_runs: usize) -> Self {
+    pub(super) fn from_old(old: &ShapedParagraph, cap_runs: usize) -> Self {
         Self {
             runs: Vec::with_capacity(cap_runs),
             run_style_indices: Vec::with_capacity(cap_runs),
@@ -283,7 +283,7 @@ impl RunEmitter {
         }
     }
 
-    fn intern_face(&mut self, face: &ShapedFace) -> u32 {
+    pub(super) fn intern_face(&mut self, face: &ShapedFace) -> u32 {
         if let Some(pos) = self.faces.iter().position(|f| {
             f.blob.id() == face.blob.id()
                 && f.index == face.index
@@ -296,7 +296,7 @@ impl RunEmitter {
         id
     }
 
-    fn intern_metrics(&mut self, metrics: FontMetrics) -> u32 {
+    pub(super) fn intern_metrics(&mut self, metrics: FontMetrics) -> u32 {
         if let Some(pos) = self.font_metrics.iter().position(|m| m == &metrics) {
             return pos as u32;
         }
@@ -322,7 +322,7 @@ impl RunEmitter {
         }
     }
 
-    fn push_verbatim(&mut self, mut run: ShapedRun, style_idx: u32, coords: &[i16]) {
+    pub(super) fn push_verbatim(&mut self, mut run: ShapedRun, style_idx: u32, coords: &[i16]) {
         if run.cluster_start >= run.cluster_end {
             return;
         }

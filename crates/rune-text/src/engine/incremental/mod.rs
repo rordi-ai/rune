@@ -22,10 +22,12 @@ use super::{AnalysisMode, BaseDirection, BidiLevel};
 
 mod audit;
 mod splice;
+mod splice_tail;
 #[cfg(test)]
 mod tests;
 
 pub(crate) use audit::{VerifiedFace, face_is_window_safe};
+pub(crate) use splice_tail::{TailJoin, run_starting_at, splice_tail};
 
 const CORE_PAD: usize = 32;
 const OUTER_PADS: [usize; 2] = [96, 384];

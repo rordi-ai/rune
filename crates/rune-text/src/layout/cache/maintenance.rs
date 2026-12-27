@@ -301,6 +301,7 @@ impl TextSystem {
             self.layouts.clear_recycled();
             self.paragraphs.clear_ghost();
             self.incremental_edit.clear();
+            self.styled_tail.clear();
         }
         let layouts_before = self.layouts.len();
         if self.generation > 0 {
