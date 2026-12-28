@@ -1279,6 +1279,51 @@ mod tests {
     }
 
     #[test]
+    fn rollback_undo_keeps_parked_slots_when_the_tree_outgrew_parked_bits() {
+        let mut tree = TreeState::new();
+        let mut undo = crate::runtime::types::CommitUndo::default();
+        let mut delta = crate::runtime::types::CommitDelta::default();
+        // Park a linked pair while every slot fits one 64-bit word.
+        for s in 0..16usize {
+            let n = named_node(&mut tree, 100 + s as u64, &format!("r/n{s}"));
+            tree.insert_slot(s, n, None, &mut undo, &mut delta);
+        }
+        for s in 1..16usize {
+            let parent = if s == 15 { 14 } else { 0 };
+            tree.attach_child_tail(parent, s, &mut undo, &mut delta);
+        }
+        tree.set_root_slot(Some(0));
+        tree.mark_topo_synced();
+        tree.save_commit_scalars(&mut undo);
+        tree.stage_park_subtree(&[14], &[14, 15], &mut undo, &mut delta);
+        tree.parked_node_mut(14).set_parent(None);
+        undo.clear();
+        delta.clear();
+
+        // Later commits grow the tree into a second word without parking anything.
+        for s in 16..70usize {
+            let n = named_node(&mut tree, 100 + s as u64, &format!("r/n{s}"));
+            tree.insert_slot(s, n, None, &mut undo, &mut delta);
+            tree.attach_child_tail(0, s, &mut undo, &mut delta);
+        }
+        tree.mark_topo_synced();
+        undo.clear();
+        delta.clear();
+
+        // A discarded pass that adds a node must leave the parked pair parked and linked.
+        tree.save_commit_scalars(&mut undo);
+        let n = named_node(&mut tree, 300, "r/new");
+        tree.insert_slot(70, n, None, &mut undo, &mut delta);
+        tree.attach_child_tail(0, 70, &mut undo, &mut delta);
+        tree.rollback_undo(&mut undo);
+        assert_eq!((tree.slot_cap(), tree.live_len(), tree.parked_count()), (70, 68, 2));
+        assert!(tree.is_parked(14) && tree.is_parked(15));
+        let mut buf = Vec::new();
+        assert!(tree.collect_parked_slots(&[SlotId(14)], 2, &mut buf));
+        assert_eq!(buf, vec![SlotId(14), SlotId(15)]);
+    }
+
+    #[test]
     fn rollback_undo_restores_parked_staged_unparked_exiting_and_overwritten() {
         let mut tree = TreeState::new();
         let mut undo = crate::runtime::types::CommitUndo::default();

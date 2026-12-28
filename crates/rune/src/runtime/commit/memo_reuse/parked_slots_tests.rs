@@ -152,6 +152,85 @@ fn focus_change_evict_memos_releases_parked_layout_slots() {
 }
 
 #[test]
+fn focus_moving_into_a_new_field_keeps_parked_tab_after_the_tree_grew() {
+    struct GrowState {
+        tab: usize,
+        rows: usize,
+        field: bool,
+        edit: TextEdit,
+        focus_fired: bool,
+    }
+
+    fn view(s: &GrowState, _: &mut Cx<GrowState>) -> El {
+        let tab = s.tab;
+        let pane = memo(format!("grow-tab-{tab}"), tab, || {
+            col()
+                .key(format!("grow-tab-{tab}"))
+                .children((0..12usize).map(|i| el().size(20.0, 4.0).key(format!("p-{i}"))))
+        });
+        let field = s.field.then(|| {
+            text_input(&s.edit, TextStyle::new(14.0, 400.0))
+                .single_line()
+                .key("field")
+                .size(160.0, 28.0)
+                .on_edit(|st: &mut GrowState| &mut st.edit)
+                .on_focus_change(|st: &mut GrowState, focused, _| st.focus_fired |= focused)
+        });
+        col()
+            .key("root")
+            .w_full()
+            .h_full()
+            .child(pane)
+            .children((0..s.rows).map(|i| el().size(20.0, 2.0).key(format!("row-{i}"))))
+            .children(field)
+    }
+
+    let mut rt = Runtime::new(
+        GrowState { tab: 0, rows: 0, field: false, edit: TextEdit::new(""), focus_fired: false },
+        view,
+        (360.0, 240.0),
+        Env::new(true, 1.0),
+    );
+    rt.frame(0.0);
+    rt.update(|s, tx| {
+        tx.instant();
+        s.tab = 1;
+    });
+    rt.frame(1.0 / 60.0);
+    let parked = rt.tree.parked_count();
+    assert!(parked >= MIN_PARK_LEN);
+    assert!(rt.tree.slot_cap() <= 64, "tab 0 must park while one word covers every slot");
+
+    rt.update(|s, tx| {
+        tx.instant();
+        s.rows = 40;
+    });
+    rt.frame(1.0 / 60.0);
+    assert!((65..128).contains(&rt.tree.slot_cap()));
+    assert_eq!(rt.tree.parked_count(), parked);
+
+    // One frame adds the field and moves focus into it, so the measured pass is rolled back.
+    rt.update(|s, tx| {
+        tx.instant();
+        s.field = true;
+        tx.focus("field", true);
+    });
+    rt.frame(1.0 / 60.0);
+    assert!(rt.state.focus_fired);
+    assert_eq!(rt.tree.parked_count(), parked, "rollback must keep every parked slot parked");
+    assert_eq!(rt.commit.layout.parked_count(), parked);
+    assert!(rt.commit.memo_reuse.parked.all_slots_parked_in(&rt.commit.layout, &rt.tree));
+
+    let splices = rt.commit.memo_reuse.parked.splice_count();
+    rt.update(|s, tx| {
+        tx.instant();
+        s.tab = 0;
+    });
+    rt.frame(1.0 / 60.0);
+    assert_eq!(rt.commit.memo_reuse.parked.splice_count(), splices + 1, "tab 0 must return warm");
+}
+
+#[test]
 fn compaction_with_parked_tabs_preserves_slots_and_warm_splices() {
     struct CompactState {
         use_memo: bool,

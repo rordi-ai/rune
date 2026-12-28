@@ -50,13 +50,15 @@ pub(super) fn set_parked_bit(bits: &mut Vec<u64>, slot: NodeSlot, on: bool) {
     }
 }
 
+/// Clears bits at and above `slot_len` in the word that covers it. `parked_bits` grows only when a
+/// slot is parked, so it can end before that word; its last word is then full and must stay as is.
 #[inline(always)]
-pub(crate) fn mask_tail_bits(alive: &mut [u64], slot_len: usize) {
+pub(crate) fn mask_tail_bits(bits: &mut [u64], slot_len: usize) {
     let rem = slot_len & 63;
     if rem != 0
-        && let Some(last) = alive.last_mut()
+        && let Some(tail) = bits.get_mut(slot_len >> 6)
     {
-        *last &= (1u64 << rem) - 1;
+        *tail &= (1u64 << rem) - 1;
     }
 }
 
